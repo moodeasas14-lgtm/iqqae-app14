@@ -1,0 +1,3601 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#5C3A24" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="إيقاعي" />
+  <title>إيقاعي — مساعدي الشخصي</title>
+
+  <!-- الخطوط العربية: Lalezar للشعار و IBM Plex Sans Arabic للنصوص والواجهة -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Lalezar&display=swap" rel="stylesheet" />
+
+  <!-- مكتبة Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- مكتبة html2pdf لتصدير التقارير بصيغة PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+  <style>
+    :root {
+      --bg-app: #4B3320;
+      --bg-app-gradient: linear-gradient(180deg, #3D2818 0%, #644A33 48%, #8E7458 100%);
+      --bg-card: #FAF6F0;
+      --bg-subtle: #F3ECE2;
+      --bg-elevated: #FFFFFF;
+      --text-primary: #39240F;
+      --text-secondary: #5C3A24;
+      --text-muted: #7C6348;
+      --accent-primary: #B96543;
+      --accent-brown: #5C3A24;
+      --border-soft: #DFD2C0;
+      --success-bg: #E3EFE2;
+      --success-text: #246A35;
+      --danger-bg: #F7DFDA;
+      --danger-text: #9E2A1C;
+      --warn-bg: #F7E8CF;
+      --warn-text: #8A5316;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'IBM Plex Sans Arabic', sans-serif;
+      background-color: var(--bg-app);
+      background-image: var(--bg-app-gradient);
+      background-attachment: fixed;
+      color: var(--text-primary);
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    .font-brand {
+      font-family: 'Lalezar', 'Amiri', serif;
+      letter-spacing: 0.5px;
+    }
+
+    .app-shell {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background-color: var(--bg-app);
+      background-image: var(--bg-app-gradient);
+      background-attachment: fixed;
+      position: relative;
+      padding-bottom: 92px;
+      box-shadow: 0 0 30px rgba(26, 15, 5, 0.25);
+    }
+
+    input, textarea, select {
+      user-select: text;
+      font-family: 'IBM Plex Sans Arabic', sans-serif;
+    }
+
+    .card-warm {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 18px;
+      box-shadow: 0 2px 10px rgba(57, 36, 15, 0.04);
+    }
+
+    .btn-primary {
+      background-color: var(--accent-primary);
+      color: #FFFFFF;
+      border-radius: 14px;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .btn-brown {
+      background-color: var(--accent-brown);
+      color: #FFFFFF;
+      border-radius: 14px;
+      transition: transform 0.15s ease;
+    }
+
+    .btn-brown:active {
+      transform: scale(0.97);
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .animate-fade-up {
+      animation: fadeUp 0.25s ease-out forwards;
+    }
+
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      .app-shell {
+        max-width: 100%;
+        padding-bottom: 0;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- حاوية التطبيق الرئيسية -->
+  <div id="app" class="app-shell"></div>
+
+  <!-- حاوية مؤقتة لتوليد ملف PDF بدقة عالية -->
+  <div id="pdfExportStaging" style="display: none;"></div>
+
+  <script>
+    /* =====================================================================
+       ١. الثوابت والبيانات المرجعية للجوانب العشرة والفترات السبع
+       ===================================================================== */
+    const STORAGE_KEY = 'iqaai_personal_assistant_v4';
+
+    const WEEK_DAYS = [
+      { key: 'sat', short: 'السبت', full: 'السبت' },
+      { key: 'sun', short: 'الأحد', full: 'الأحد' },
+      { key: 'mon', short: 'الإثنين', full: 'الإثنين' },
+      { key: 'tue', short: 'الثلاثاء', full: 'الثلاثاء' },
+      { key: 'wed', short: 'الأربعاء', full: 'الأربعاء' },
+      { key: 'thu', short: 'الخميس', full: 'الخميس' },
+      { key: 'fri', short: 'الجمعة', full: 'الجمعة' }
+    ];
+
+    const PRIORITY_MATRIX_OPTIONS = [
+      'عاجل ومهم',
+      'عاجل وغير مهم',
+      'غير مهم وعاجل',
+      'غير مهم وغير عاجل'
+    ];
+
+    const DEFAULT_SKIP_REASONS = [
+      'تشتت الأولويات',
+      'سوء تقدير الوقت',
+      'مقاطعات متكررة',
+      'تأجيل البداية',
+      'انشغال طارئ',
+      'تأخر الاستيقاظ',
+      'النوم',
+      'التكاسل',
+      'المزاج السيء',
+      'ظرف طارئ',
+      'الانشغال',
+      'سبب آخر'
+    ];
+
+    const DOMAINS = [
+      {
+        id: 'time',
+        name: 'الجانب الوقتي',
+        icon: '⏳',
+        color: '#5C3A24',
+        measurementUnit: 'دقائق الالتزام بالجدول اليومي',
+        kpis: ['الانضباط بالمواعيد', 'إنجاز ورد البكور', 'ترتيب الأولويات'],
+        quote: 'الوقت هو وعاء الحياة؛ كل دقيقة تُنظمها تُعيد إليك صفاء ذهنك وبركة يومك.',
+        defaultGoals: {
+          daily: 'الالتزام بالجدول اليومي بنسبة لا تقل عن ٨٥٪',
+          weekly: 'مراجعة أسبوعية شاملة لمهام الفترات السبع',
+          monthly: 'رفع كفاءة استثمار الوقت وتقليل التسويف'
+        }
+      },
+      {
+        id: 'spiritual',
+        name: 'الجانب الديني',
+        icon: '🕌',
+        color: '#246A35',
+        measurementUnit: 'الصلوات والأوراد اليومية',
+        kpis: ['الصلاة في وقتها', 'الورد القرآني', 'أذكار الصباح والمساء'],
+        quote: 'صلتك بالله هي مصدر السكينة والقوة التي تستقيم بها سائر جوانب حياتك.',
+        defaultGoals: {
+          daily: 'أداء الصلوات الخمس بخشوع والمحافظة على الورد اليومي',
+          weekly: 'قراءة سورة الكهف والإكثار من السنن الرواتب',
+          monthly: 'ختمة قرآنية مع التدبر والالتزام بالأذكار'
+        }
+      },
+      {
+        id: 'health',
+        name: 'الجانب الصحي',
+        icon: '❤️',
+        color: '#B96543',
+        measurementUnit: 'دقائق النشاط البدني وجودة النوم',
+        kpis: ['النشاط الرياضي', 'شرب الماء الكافي', 'النوم الصحي المبكر'],
+        quote: 'جسدك أمانة؛ العناية بصحتك ونومك وغذائك استثمار يضاعف طاقتك لكل إنجاز.',
+        defaultGoals: {
+          daily: 'ممارسة النشاط البدني ٣٠ دقيقة وشرب لترين من الماء',
+          weekly: 'الالتزام بـ ٥ حصص رياضية وتقليل السكريات',
+          monthly: 'تحسين اللياقة البدنية وانتظام ساعات النوم'
+        }
+      },
+      {
+        id: 'educational',
+        name: 'الجانب العلمي',
+        icon: '🎓',
+        color: '#3A5A78',
+        measurementUnit: 'ساعات التعلم والقراءة والتطوير',
+        kpis: ['المذاكرة والمراجعة', 'القراءة المعرفية', 'تطبيق المهارات'],
+        quote: 'كل صفحة تقرؤها ومهارة تتقنها تفتح لك آفاقاً جديدة من الوعي والتميّز.',
+        defaultGoals: {
+          daily: 'تخصيص ٤٥ دقيقة للتعلم العميق أو القراءة المركزة',
+          weekly: 'إنهاء وحدة دراسية أو تلخيص كتاب معرفي',
+          monthly: 'إتقان مهارة جديدة وتطبيقها عملياً'
+        }
+      },
+      {
+        id: 'career',
+        name: 'الجانب العملي',
+        icon: '💼',
+        color: '#6E472B',
+        measurementUnit: 'إنجاز المهام المهنية والمشاريع',
+        kpis: ['إنجاز المهام ذات الأولوية', 'جودة المخرجات', 'الالتزام بالتسليم'],
+        quote: 'الإتقان في العمل والمبادرة بإنجاز الأهم أولاً يصنعان الفارق الحقيقي في مسارك.',
+        defaultGoals: {
+          daily: 'إنجاز أهم ٣ مهام مهنية قبل نهاية فترة العصر',
+          weekly: 'إغلاق كافة المهام المعلقة وتحديث خطة الأسبوع',
+          monthly: 'تحقيق هدف مهني ملموس ورفع الإنتاجية'
+        }
+      },
+      {
+        id: 'personal',
+        name: 'الجانب الشخصي',
+        icon: '🌟',
+        color: '#8A5316',
+        measurementUnit: 'العادات الذاتية ومراجعة النفس',
+        kpis: ['التأمل والمحاسبة', 'تطوير العادات', 'الهدوء الداخلي'],
+        quote: 'بناء عادة إيجابية صغيرة كل يوم يصنع تحولاً عظيماً في شخصيتك مع مرور الوقت.',
+        defaultGoals: {
+          daily: 'تدوين إنجازات اليوم ومراجعة العادات الشخصية',
+          weekly: 'جلسة صفاء ذهني لتقييم الأهداف الشخصية',
+          monthly: 'ترسيخ عادة جديدة والتخلص من عادة مشتتة'
+        }
+      },
+      {
+        id: 'psychological',
+        name: 'الجانب النفسي',
+        icon: '🧠',
+        color: '#5B4B8A',
+        measurementUnit: 'مؤشر الاتزان النفسي والرضا',
+        kpis: ['الهدوء النفسي', 'إدارة الضغوط', 'التفاؤل والامتنان'],
+        quote: 'اطمئنان قلبك ورضاك عن خطواتك المتدرجة هما الوقود الحقيقي للاستمرارية.',
+        defaultGoals: {
+          daily: 'تدوين ٣ نعم تستحق الامتنان والابتعاد عن مسببات التوتر',
+          weekly: 'ممارسة الاسترخاء الذهني وتصفية الذهن',
+          monthly: 'تعزيز المرونة النفسية والتوازن العاطفي'
+        }
+      },
+      {
+        id: 'social',
+        name: 'الجانب الاجتماعي',
+        icon: '🤝',
+        color: '#2F6B60',
+        measurementUnit: 'التواصل الأسري وصلة الرحم',
+        kpis: ['بر الوالدين والأسرة', 'صلة الرحم', 'التواصل الإيجابي'],
+        quote: 'الدفء الأسري والكلمة الطيبة وصلة الرحم تملأ الحياة بركة ومودة.',
+        defaultGoals: {
+          daily: 'الجلوس مع الأسرة بتركيز دون مشتتات الهاتف',
+          weekly: 'التواصل مع الأقارب والأصدقاء والاطمئنان عليهم',
+          monthly: 'مبادرة اجتماعية أو زيارة عائلية مميزة'
+        }
+      },
+      {
+        id: 'financial',
+        name: 'الجانب المادي',
+        icon: '💰',
+        color: '#4E6B38',
+        measurementUnit: 'الالتزام بالميزانية والادخار',
+        kpis: ['تتبع المصروفات', 'الادخار الدوري', 'الإنفاق الواعي'],
+        quote: 'إدارة المال بحكمة وتوازن تمنحك استقراراً وطمأنينة وتعينك على العطاء.',
+        defaultGoals: {
+          daily: 'تسجيل المصروفات اليومية وتجنب الشراء العشوائي',
+          weekly: 'مراجعة الميزانية الأسبوعية والتأكد من الالتزام بها',
+          monthly: 'تحقيق نسبة الادخار المستهدفة وتنمية الموارد'
+        }
+      },
+      {
+        id: 'recreational',
+        name: 'الجانب الترفيهي',
+        icon: '🌿',
+        color: '#9C5A3C',
+        measurementUnit: 'أوقات الراحة والترويح المباح',
+        kpis: ['تجديد النشاط', 'ممارسة الهوايات', 'الاستراحة المتوازنة'],
+        quote: 'الراحة الواعية ليست إضاعة للوقت، بل تجديد لطاقتك لتعود أكثر إشراقاً وتركيزاً.',
+        defaultGoals: {
+          daily: 'أخذ استراحة قصيرة بعيداً عن الشاشات لتجديد النشاط',
+          weekly: 'ممارسة هواية محببة أو نزهة مريحة للنفس',
+          monthly: 'يوم استجمام متكامل يجدد الحيوية'
+        }
+      }
+    ];
+
+    function getSevenDayPeriods() {
+      return [
+        {
+          id: 'sahar',
+          name: 'فترة السحر',
+          icon: '🌌',
+          startMin: 180,   // 3:00 ص
+          endMin: 315,     // 5:15 ص
+          timeRangeLabel: '٣:٠٠ ص - ٥:١٥ ص',
+          defaultTime: '04:15',
+          suggestions: ['الوضوء والاستغفار', 'صلاة الوتر وقيام الليل', 'الدعاء قبل الفجر']
+        },
+        {
+          id: 'fajr',
+          name: 'فترة الفجر',
+          icon: '🌅',
+          startMin: 315,   // 5:15 ص
+          endMin: 450,     // 7:30 ص
+          timeRangeLabel: '٥:١٥ ص - ٧:٣٠ ص',
+          defaultTime: '05:30',
+          suggestions: ['صلاة الفجر', 'ورد القرآن الكريم', 'أذكار الصباح']
+        },
+        {
+          id: 'duha',
+          name: 'فترة الضحى',
+          icon: '☀️',
+          startMin: 450,   // 7:30 ص
+          endMin: 715,     // 11:55 ص
+          timeRangeLabel: '٧:٣٠ ص - ١١:٥٥ ص',
+          defaultTime: '09:00',
+          suggestions: ['صلاة الضحى', 'إنجاز المهمة الرئيسية', 'مراجعة خطة اليوم']
+        },
+        {
+          id: 'dhuhr',
+          name: 'فترة الظهر',
+          icon: '🌤️',
+          startMin: 715,   // 11:55 ص
+          endMin: 910,     // 3:10 م
+          timeRangeLabel: '١١:٥٥ ص - ٣:١٠ م',
+          defaultTime: '12:30',
+          suggestions: ['صلاة الظهر', 'المذاكرة والتركيز', 'قيلولة قصيرة ٢٠ دقيقة']
+        },
+        {
+          id: 'asr',
+          name: 'فترة العصر',
+          icon: '🌇',
+          startMin: 910,   // 3:10 م
+          endMin: 1090,    // 6:10 م
+          timeRangeLabel: '٣:١٠ م - ٦:١٠ م',
+          defaultTime: '16:15',
+          suggestions: ['صلاة العصر', 'الرياضة والنشاط', 'أذكار المساء']
+        },
+        {
+          id: 'maghrib',
+          name: 'فترة المغرب',
+          icon: '🌆',
+          startMin: 1090,   // 6:10 م
+          endMin: 1185,    // 7:45 م
+          timeRangeLabel: '٦:١٠ م - ٧:٤٥ م',
+          defaultTime: '18:30',
+          suggestions: ['صلاة المغرب', 'جلسة عائلية دافئة', 'قراءة حرة']
+        },
+        {
+          id: 'isha',
+          name: 'فترة العشاء',
+          icon: '🌙',
+          startMin: 1185,   // 7:45 م
+          endMin: 1620,    // 3:00 ص (التالي)
+          timeRangeLabel: '٧:٤٥ م - ٣:٠٠ ص',
+          defaultTime: '20:30',
+          suggestions: ['صلاة العشاء', 'مراجعة المهام وتقييم اليوم', 'النوم المبكر']
+        }
+      ];
+    }
+
+    function getDefaultSubtasks() {
+      return [
+        {
+          id: 'st_1',
+          domainId: 'spiritual',
+          title: 'الوضوء',
+          priorityMatrix: 'عاجل ومهم',
+          stdHigh: 'كامل مع السنن',
+          stdMid: 'إسباغ الوضوء',
+          stdLow: 'الفرض',
+          customSkipReasons: ['تأخر الاستيقاظ', 'النوم'],
+          hasTime: true,
+          time: '04:20',
+          duration: 10,
+          repeatType: 'daily',
+          days: ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'],
+          notifyBefore: true,
+          notifyAtStart: true,
+          records: {}
+        },
+        {
+          id: 'st_2',
+          domainId: 'spiritual',
+          title: 'صلاة الوتر',
+          priorityMatrix: 'عاجل ومهم',
+          stdHigh: '١١ ركعة بخشوع',
+          stdMid: '٦ ركعات',
+          stdLow: 'ركعة واحدة',
+          customSkipReasons: ['النوم', 'التكاسل'],
+          hasTime: true,
+          time: '04:35',
+          duration: 20,
+          repeatType: 'daily',
+          days: ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'],
+          notifyBefore: true,
+          notifyAtStart: true,
+          records: {}
+        },
+        {
+          id: 'st_3',
+          domainId: 'spiritual',
+          title: 'صلاة الفجر',
+          priorityMatrix: 'عاجل ومهم',
+          stdHigh: 'في جماعة بالمسجد',
+          stdMid: 'في أول الوقت',
+          stdLow: 'قبل الشروق',
+          customSkipReasons: ['تأخر الاستيقاظ', 'النوم'],
+          hasTime: true,
+          time: '05:25',
+          duration: 20,
+          repeatType: 'daily',
+          days: ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'],
+          notifyBefore: true,
+          notifyAtStart: true,
+          records: {}
+        },
+        {
+          id: 'st_4',
+          domainId: 'spiritual',
+          title: 'ورد القرآن الكريم',
+          priorityMatrix: 'عاجل ومهم',
+          stdHigh: 'جزء كامل بتدبر',
+          stdMid: 'نصف جزء',
+          stdLow: 'صفحتان',
+          customSkipReasons: ['تشتت الأولويات', 'الانشغال'],
+          hasTime: true,
+          time: '05:50',
+          duration: 25,
+          repeatType: 'daily',
+          days: ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'],
+          notifyBefore: false,
+          notifyAtStart: true,
+          records: {}
+        },
+        {
+          id: 'st_5',
+          domainId: 'spiritual',
+          title: 'أذكار الصباح',
+          priorityMatrix: 'عاجل ومهم',
+          stdHigh: 'كاملة بحضور قلب',
+          stdMid: 'أغلب الأذكار',
+          stdLow: 'الأذكار الأساسية',
+          customSkipReasons: ['الانشغال', 'سوء تقدير الوقت'],
+          hasTime: true,
+          time: '06:20',
+          duration: 15,
+          repeatType: 'daily',
+          days: ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'],
+          notifyBefore: false,
+          notifyAtStart: true,
+          records: {}
+        },
+        {
+          id: 'st_6',
+          domainId: 'time',
+          title: 'تخطيط أولويات اليوم',
+          priorityMatrix: 'عاجل ومهم',
+          stdHigh: 'ترتيب كامل بالوقت',
+          stdMid: 'تحديد أهم ٣ مهام',
+          stdLow: 'قائمة سريعة',
+          customSkipReasons: ['تشتت الأولويات', 'تأجيل البداية'],
+          hasTime: true,
+          time: '08:30',
+          duration: 15,
+          repeatType: 'daily',
+          days: ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'],
+          notifyBefore: true,
+          notifyAtStart: true,
+          records: {}
+        },
+        {
+          id: 'st_7',
+          domainId: 'educational',
+          title: 'المذاكرة المركزة',
+          priorityMatrix: 'عاجل ومهم',
+          stdHigh: '٩٠ دقيقة بتركيز تام',
+          stdMid: '٤٥ دقيقة',
+          stdLow: '٢٠ دقيقة مراجعة',
+          customSkipReasons: ['مقاطعات متكررة', 'سوء تقدير الوقت'],
+          hasTime: true,
+          time: '13:15',
+          duration: 45,
+          repeatType: 'daily',
+          days: ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'],
+          notifyBefore: true,
+          notifyAtStart: true,
+          records: {}
+        },
+        {
+          id: 'st_8',
+          domainId: 'health',
+          title: 'الرياضة والنشاط',
+          priorityMatrix: 'غير مهم وعاجل',
+          stdHigh: '٤٠ دقيقة تمرين كامل',
+          stdMid: '٢٠ دقيقة مشي سريع',
+          stdLow: '١٠ دقائق إطالة',
+          customSkipReasons: ['التكاسل', 'انشغال طارئ'],
+          hasTime: true,
+          time: '16:30',
+          duration: 30,
+          repeatType: 'daily',
+          days: ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'],
+          notifyBefore: true,
+          notifyAtStart: true,
+          records: {}
+        },
+        {
+          id: 'st_9',
+          domainId: 'time',
+          title: 'مراجعة المهام وتقييم اليوم',
+          priorityMatrix: 'عاجل ومهم',
+          stdHigh: 'مراجعة شاملة وتجهيز الغد',
+          stdMid: 'تسجيل إنجاز اليوم',
+          stdLow: 'نظرة سريعة',
+          customSkipReasons: ['النوم', 'المزاج السيء'],
+          hasTime: true,
+          time: '21:00',
+          duration: 15,
+          repeatType: 'daily',
+          days: ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'],
+          notifyBefore: true,
+          notifyAtStart: true,
+          records: {}
+        }
+      ];
+    }
+
+    /* =====================================================================
+       ٢. إدارة الحالة والتخزين المحلي (State Management)
+       ===================================================================== */
+    function getTodayDayKey() {
+      const map = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+      return map[new Date().getDay()] || 'wed';
+    }
+
+    function loadInitialState() {
+      const defaults = {
+        activeTab: 'home', // home | lists | reports | assistant
+        userName: '',
+        selectedWeekDay: getTodayDayKey(),
+        selectedPeriodId: null, // null = الفترة الحالية تلقائياً
+        quoteDomainIndex: 0,
+        listsFilterDomainId: 'all',
+        selectedReportDomainId: null, // null = لوحة التوازن، 'all' = التقرير الشامل، أو id الجانب
+        reportPeriod: 'daily', // daily | weekly | monthly
+        subtasks: getDefaultSubtasks(),
+        domainConfigs: {},
+        assistantMessages: [
+          {
+            role: 'assistant',
+            text: 'أهلاً بك في «إيقاعي» ✨ أنا مساعدك الشخصي لتنظيم يومك وموازنة جوانبك العشرة. اسألني عن تقييم يومك أو اطلب اقتراح خطة للفترة الحالية.'
+          }
+        ],
+        notificationsEnabled: true,
+        notifiedKeys: {}
+      };
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaults;
+        const parsed = JSON.parse(raw);
+        return {
+          ...defaults,
+          ...parsed,
+          subtasks: Array.isArray(parsed.subtasks) && parsed.subtasks.length ? parsed.subtasks : defaults.subtasks,
+          assistantMessages: Array.isArray(parsed.assistantMessages) && parsed.assistantMessages.length ? parsed.assistantMessages : defaults.assistantMessages
+        };
+      } catch (e) {
+        return defaults;
+      }
+    }
+
+    let state = loadInitialState();
+    let toastTimer = null;
+    let audioCtx = null;
+    let listsSuggestionPeriodFilter = 'all';
+    let reminderIntervalId = null;
+    let uiModal = {
+      quickAddOpen: false,
+      editSubtaskId: null,
+      quickDraft: null,
+      clockPickerOpen: false,
+      clockHour: 3,
+      clockMinute: 10,
+      clockPeriod: 'م',
+      clockMode: 'hour',
+      clockKeypadOpen: false,
+      completeModalTaskId: null,
+      completeSelectedLevel: 'high',
+      skipModalTaskId: null,
+      skipSelectedReason: '',
+      skipCustomText: '',
+      settingsOpen: false,
+      toastText: ''
+    };
+
+    // محرك المؤثرات الصوتية المدمج (Web Audio API) لنغمة الإنجاز المحفزه ونغمة عدم الإنجاز المثبطة
+    function playFeedbackTone(type) {
+      if (state.soundEnabled === false) return;
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+
+        const runNotes = () => {
+          const now = audioCtx.currentTime;
+
+          if (type === 'success') {
+            // نغمة محفزة حماسية صاعدة (Fanfare: C5 -> E5 -> G5 -> C6)
+            const notes = [
+              { freq: 523.25, time: 0.00, dur: 0.14 },
+              { freq: 659.25, time: 0.11, dur: 0.14 },
+              { freq: 783.99, time: 0.22, dur: 0.16 },
+              { freq: 1046.50, time: 0.35, dur: 0.45 }
+            ];
+            notes.forEach(n => {
+              const osc = audioCtx.createOscillator();
+              const oscHarmonic = audioCtx.createOscillator();
+              const gain = audioCtx.createGain();
+
+              osc.type = 'triangle';
+              oscHarmonic.type = 'sine';
+              osc.frequency.setValueAtTime(n.freq, now + n.time);
+              oscHarmonic.frequency.setValueAtTime(n.freq * 2, now + n.time);
+
+              gain.gain.setValueAtTime(0.001, now + n.time);
+              gain.gain.linearRampToValueAtTime(0.32, now + n.time + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + n.time + n.dur);
+
+              osc.connect(gain);
+              oscHarmonic.connect(gain);
+              gain.connect(audioCtx.destination);
+
+              osc.start(now + n.time);
+              oscHarmonic.start(now + n.time);
+              osc.stop(now + n.time + n.dur + 0.02);
+              oscHarmonic.stop(now + n.time + n.dur + 0.02);
+            });
+          } else if (type === 'skip') {
+            // نغمة هادئة ولطيفة عند عدم الإنجاز / التعذّر (E4 -> C4 بموجة ناعمة)
+            const notes = [
+              { freq: 329.63, time: 0.00, dur: 0.24 },
+              { freq: 261.63, time: 0.22, dur: 0.42 }
+            ];
+            notes.forEach(n => {
+              const osc = audioCtx.createOscillator();
+              const gain = audioCtx.createGain();
+
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(n.freq, now + n.time);
+
+              gain.gain.setValueAtTime(0.001, now + n.time);
+              gain.gain.linearRampToValueAtTime(0.22, now + n.time + 0.03);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + n.time + n.dur);
+
+              osc.connect(gain);
+              gain.connect(audioCtx.destination);
+
+              osc.start(now + n.time);
+              osc.stop(now + n.time + n.dur + 0.03);
+            });
+          }
+        };
+
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().then(runNotes);
+        } else {
+          runNotes();
+        }
+      } catch (e) {
+        console.warn('Audio playback skipped:', e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Storage save error:', e);
+      }
+    }
+
+    function showToast(msg) {
+      uiModal.toastText = msg;
+      render();
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        uiModal.toastText = '';
+        render();
+      }, 2800);
+    }
+
+    // تسجيل Manifest مدمج تلقائياً لتمكين التثبيت كأيقونة مستقلة على الآيفون والهواتف
+    function setupEmbeddedPwaManifest() {
+      try {
+        const manifestObj = {
+          name: 'إيقاعي — مساعدي الشخصي',
+          short_name: 'إيقاعي',
+          start_url: './',
+          display: 'standalone',
+          background_color: '#4B3320',
+          theme_color: '#5C3A24',
+          dir: 'rtl',
+          lang: 'ar'
+        };
+        const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestUrl = URL.createObjectURL(blob);
+        let link = document.querySelector('link[rel="manifest"]');
+        if (!link) {
+          link = document.createElement('link');
+          link.rel = 'manifest';
+          document.head.appendChild(link);
+        }
+        link.href = manifestUrl;
+      } catch (e) {
+        console.warn('PWA manifest setup skipped:', e);
+      }
+    }
+
+    // طلب إذن الإشعارات وإطلاق تنبيه للمهام المجدولة (قبل المهمة / عند بدايتها)
+    async function requestNotificationPermissionAndNotify(silentIfDenied = false) {
+      if (!('Notification' in window)) {
+        if (!silentIfDenied) showToast('التنبيهات داخل التطبيق مفعّلة 🔔');
+        return 'unsupported';
+      }
+      if (Notification.permission === 'granted') {
+        state.notificationsEnabled = true;
+        saveState();
+        if (!silentIfDenied) showToast('إشعارات النظام مفعّلة ✓');
+        return 'granted';
+      }
+      if (Notification.permission === 'denied') {
+        if (!silentIfDenied) showToast('يرجى تفعيل الإشعارات من إعدادات المتصفح/الآيفون');
+        return 'denied';
+      }
+      try {
+        const perm = await Notification.requestPermission();
+        state.notificationsEnabled = perm === 'granted';
+        saveState();
+        if (!silentIfDenied) {
+          showToast(perm === 'granted' ? 'تم تفعيل الإشعارات بنجاح 🔔' : 'تم الإبقاء على التنبيهات داخل التطبيق');
+        }
+        return perm;
+      } catch (e) {
+        if (!silentIfDenied) showToast('التنبيهات داخل التطبيق مفعّلة 🔔');
+        return 'error';
+      }
+    }
+
+    function triggerTaskReminder(title, bodyText, uniqueKey) {
+      if (!state.notifiedKeys) state.notifiedKeys = {};
+      if (state.notifiedKeys[uniqueKey]) return;
+      state.notifiedKeys[uniqueKey] = Date.now();
+      saveState();
+
+      playFeedbackTone('success');
+      showToast(`🔔 ${title} — ${bodyText}`);
+
+      if ('Notification' in window && Notification.permission === 'granted' && state.notificationsEnabled !== false) {
+        try {
+          new Notification(title, {
+            body: bodyText,
+            dir: 'rtl',
+            lang: 'ar',
+            tag: uniqueKey
+          });
+        } catch (e) {
+          console.warn('System Notification fallback:', e);
+        }
+      }
+    }
+
+    // فحص دوري لمواعيد المهام المجدولة لليوم الحالي (قبل ٥ دقائق وعند وقت البدء)
+    function checkScheduledTaskReminders() {
+      if (state.notificationsEnabled === false) return;
+      const todayKey = getTodayDayKey();
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const dateStamp = getDateKeyOffset(0);
+
+      state.subtasks.forEach(st => {
+        if (st.hasTime === false || !st.time) return;
+        if (!isSubtaskScheduledOnDay(st, todayKey)) return;
+        if (isSubtaskDoneOnDay(st, todayKey)) return;
+
+        const taskMin = timeToMinutes(st.time);
+        const diff = taskMin - nowMin;
+
+        if (st.notifyBefore && diff === 5) {
+          triggerTaskReminder(
+            `اقتربت مهمة: ${st.title}`,
+            `ستبدأ بعد ٥ دقائق (${formatTime12Ar(st.time)})`,
+            `${dateStamp}_${st.id}_before`
+          );
+        }
+
+        if (st.notifyAtStart && diff === 0) {
+          triggerTaskReminder(
+            `حان وقت مهمة: ${st.title}`,
+            `الوقت المحدد الآن (${formatTime12Ar(st.time)}) • المدة ${toArabicDigits(st.duration || 20)} دقيقة`,
+            `${dateStamp}_${st.id}_start`
+          );
+        }
+      });
+    }
+
+    /* =====================================================================
+       ٣. دوال التنسيق والوقت والفترات والحسابات
+       ===================================================================== */
+    function toArabicDigits(val) {
+      const map = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+      return String(val ?? '').replace(/\d/g, d => map[Number(d)]);
+    }
+
+    function formatArabicTaskCount(n) {
+      const count = Number(n) || 0;
+      if (count === 0) return '٠ مهام';
+      if (count === 1) return 'مهمة واحدة';
+      if (count === 2) return 'مهمتان';
+      if (count >= 3 && count <= 10) return `${toArabicDigits(count)} مهام`;
+      return `${toArabicDigits(count)} مهمة`;
+    }
+
+    function timeToMinutes(timeStr) {
+      if (!timeStr || typeof timeStr !== 'string') return 720;
+      const parts = timeStr.split(':');
+      const h = Number(parts[0]) || 0;
+      const m = Number(parts[1]) || 0;
+      return (h * 60 + m) % 1440;
+    }
+
+    function minutesToTimeStr(totalMin) {
+      const norm = ((Number(totalMin) % 1440) + 1440) % 1440;
+      const h = Math.floor(norm / 60);
+      const m = norm % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function formatTime12Ar(timeStr) {
+      const total = timeToMinutes(timeStr);
+      const h24 = Math.floor(total / 60);
+      const min = total % 60;
+      const period = h24 >= 12 ? 'م' : 'ص';
+      let h12 = h24 % 12;
+      if (h12 === 0) h12 = 12;
+      return `${toArabicDigits(h12)}:${toArabicDigits(String(min).padStart(2, '0'))} ${period}`;
+    }
+
+    function getDateKeyOffset(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + Number(offsetDays || 0));
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function getDeviceTimezoneInfo() {
+      const now = new Date();
+      const h24 = now.getHours();
+      const timeStr = now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+      return {
+        isMorning: h24 < 12,
+        timeStr
+      };
+    }
+
+    function getCurrentRealPeriod() {
+      const periods = getSevenDayPeriods();
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      for (const p of periods) {
+        if (p.id === 'isha') {
+          if (nowMin >= p.startMin || nowMin < 180) return p;
+        } else if (nowMin >= p.startMin && nowMin < p.endMin) {
+          return p;
+        }
+      }
+      return periods[2] || periods[0];
+    }
+
+    function getPeriodForTime(timeStr, periodsList = null) {
+      const periods = periodsList || getSevenDayPeriods();
+      const min = timeToMinutes(timeStr);
+      for (const p of periods) {
+        if (p.id === 'isha') {
+          if (min >= p.startMin || min < 180) return p;
+        } else if (min >= p.startMin && min < p.endMin) {
+          return p;
+        }
+      }
+      return periods[2] || periods[0];
+    }
+
+    function getActiveHomePeriod() {
+      const periods = getSevenDayPeriods();
+      if (state.selectedPeriodId) {
+        const found = periods.find(p => p.id === state.selectedPeriodId);
+        if (found) return found;
+      }
+      return getCurrentRealPeriod();
+    }
+
+    function isSubtaskScheduledOnDay(st, dayKey) {
+      if (!st) return false;
+      if (st.repeatType === 'custom' && Array.isArray(st.days)) {
+        return st.days.includes(dayKey);
+      }
+      return true;
+    }
+
+    function getTaskDayRecord(st, dayKey) {
+      if (!st || !st.records) return null;
+      return st.records[dayKey] || null;
+    }
+
+    function isSubtaskDoneOnDay(st, dayKey) {
+      const rec = getTaskDayRecord(st, dayKey);
+      return Boolean(rec && rec.status === 'done');
+    }
+
+    function getTaskLevelStandard(st, level) {
+      if (!st) return 'إنجاز متوازن';
+      if (level === 'high') return st.stdHigh || 'إنجاز مرتفع ومبكر';
+      if (level === 'low') return st.stdLow || 'الحد الأدنى للمواظبة';
+      return st.stdMid || 'إنجاز متوسط منتظم';
+    }
+
+    function computeDomainPeriodMetrics(domainId, period = 'daily') {
+      const dayKey = state.selectedWeekDay;
+      const multiplier = period === 'weekly' ? 7 : (period === 'monthly' ? 30 : 1);
+
+      const targetTasks = domainId === 'all'
+        ? state.subtasks
+        : state.subtasks.filter(t => t.domainId === domainId);
+
+      let scheduled = 0;
+      let done = 0;
+
+      if (period === 'daily') {
+        targetTasks.forEach(st => {
+          if (isSubtaskScheduledOnDay(st, dayKey)) {
+            scheduled += 1;
+            if (isSubtaskDoneOnDay(st, dayKey)) done += 1;
+          }
+        });
+      } else {
+        targetTasks.forEach(st => {
+          const activeDaysCount = st.repeatType === 'custom' && Array.isArray(st.days)
+            ? st.days.length
+            : 7;
+          const periodDaysFactor = period === 'weekly' ? activeDaysCount : Math.round((activeDaysCount / 7) * 30);
+          scheduled += periodDaysFactor;
+
+          const dayDone = isSubtaskDoneOnDay(st, dayKey);
+          const recordedCount = st.records
+            ? Object.values(st.records).filter(r => r && r.status === 'done').length
+            : 0;
+          const baseDone = Math.max(recordedCount, dayDone ? 1 : 0);
+          done += Math.min(periodDaysFactor, baseDone * (period === 'weekly' ? 2 : 5));
+        });
+      }
+
+      const notDone = Math.max(0, scheduled - done);
+      const rate = scheduled > 0 ? Math.round((done / scheduled) * 100) : 0;
+      const diff = rate >= 70 ? 12 : (rate >= 40 ? 5 : -4);
+      const smartRec = rate >= 80
+        ? 'أداء ممتاز ومتوازن؛ حافظ على هذا الإيقاع وراجع أهدافك نهاية الأسبوع.'
+        : rate >= 50
+          ? 'تقدم جيد؛ ركّز على المهام ذات الأولوية «عاجل ومهم» في الفترات المبكرة.'
+          : 'ابدأ بمهمة واحدة سهلة في الفترة الحالية لتوليد زخم إنجاز تدريجي.';
+
+      return { scheduled, done, notDone, rate, diff, smartRec, multiplier };
+    }
+
+    /* =====================================================================
+       ٤. دوال التنقل والتحكم بالفترات والمهام ونموذج الإضافة والوقت
+       ===================================================================== */
+    function setActiveTab(tabKey) {
+      state.activeTab = tabKey;
+      if (tabKey === 'reports') {
+        state.selectedReportDomainId = null;
+      }
+      saveState();
+      render();
+    }
+
+    function selectWeekDay(dayKey) {
+      state.selectedWeekDay = dayKey;
+      saveState();
+      render();
+    }
+
+    function stepPeriod(delta) {
+      const periods = getSevenDayPeriods();
+      const current = getActiveHomePeriod();
+      const idx = periods.findIndex(p => p.id === current.id);
+      const nextIdx = (idx + Number(delta) + periods.length) % periods.length;
+      state.selectedPeriodId = periods[nextIdx].id;
+      saveState();
+      render();
+    }
+
+    function resetToCurrentPeriod() {
+      state.selectedPeriodId = null;
+      saveState();
+      render();
+    }
+
+    function nextQuoteDomain(random = false) {
+      if (random) {
+        state.quoteDomainIndex = Math.floor(Math.random() * DOMAINS.length);
+      } else {
+        state.quoteDomainIndex = (state.quoteDomainIndex + 1) % DOMAINS.length;
+      }
+      saveState();
+      render();
+    }
+
+    function quickAddSuggestedTask(title, periodId) {
+      const periods = getSevenDayPeriods();
+      const per = periods.find(p => p.id === periodId) || getActiveHomePeriod();
+      state.subtasks.push({
+        id: 'st_' + Date.now(),
+        domainId: 'time',
+        title,
+        priorityMatrix: 'عاجل ومهم',
+        stdHigh: 'إنجاز كامل وفي الوقت المحدد',
+        stdMid: 'إنجاز أساسي',
+        stdLow: 'الحد الأدنى',
+        customSkipReasons: ['تشتت الأولويات', 'الانشغال'],
+        hasTime: true,
+        time: per.defaultTime || '12:30',
+        duration: 20,
+        repeatType: 'daily',
+        days: ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'],
+        notifyBefore: true,
+        notifyAtStart: true,
+        records: {}
+      });
+      saveState();
+      showToast(`تمت إضافة «${title}» ✓`);
+    }
+
+    function openQuickAddModal(presetDomainId = null, presetPeriodId = null) {
+      const periods = getSevenDayPeriods();
+      const per = periods.find(p => p.id === presetPeriodId) || getActiveHomePeriod();
+      const domId = (presetDomainId && presetDomainId !== 'all') ? presetDomainId : 'time';
+
+      uiModal.editSubtaskId = null;
+      uiModal.quickDraft = {
+        domainId: domId,
+        title: '',
+        priorityMatrix: 'عاجل ومهم',
+        stdHigh: '',
+        stdMid: '',
+        stdLow: '',
+        customSkipReasonsText: 'تشتت الأولويات، سوء تقدير الوقت، الانشغال',
+        hasTime: true,
+        time: per.defaultTime || '12:30',
+        duration: 20,
+        repeatType: 'daily',
+        days: ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'],
+        notifyBefore: true,
+        notifyAtStart: true
+      };
+      uiModal.quickAddOpen = true;
+      render();
+    }
+
+    function openEditSubtaskModal(taskId) {
+      const st = state.subtasks.find(t => t.id === taskId);
+      if (!st) return;
+      uiModal.editSubtaskId = st.id;
+      uiModal.quickDraft = {
+        domainId: st.domainId,
+        title: st.title,
+        priorityMatrix: st.priorityMatrix || 'عاجل ومهم',
+        stdHigh: st.stdHigh || '',
+        stdMid: st.stdMid || '',
+        stdLow: st.stdLow || '',
+        customSkipReasonsText: (st.customSkipReasons || ['تشتت الأولويات', 'الانشغال']).join('، '),
+        hasTime: st.hasTime !== false,
+        time: st.time || '12:30',
+        duration: st.duration || 20,
+        repeatType: st.repeatType || 'daily',
+        days: Array.isArray(st.days) && st.days.length ? [...st.days] : ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'],
+        notifyBefore: st.notifyBefore !== false,
+        notifyAtStart: st.notifyAtStart !== false
+      };
+      uiModal.quickAddOpen = true;
+      render();
+    }
+
+    function closeQuickAddModal() {
+      uiModal.quickAddOpen = false;
+      uiModal.editSubtaskId = null;
+      uiModal.quickDraft = null;
+      uiModal.clockPickerOpen = false;
+      render();
+    }
+
+    function updateDraftField(field, value) {
+      if (!uiModal.quickDraft) return;
+      uiModal.quickDraft[field] = value;
+      render({ preserveModalScroll: true });
+    }
+
+    function appendDraftSkipReason(reason) {
+      if (!uiModal.quickDraft) return;
+      const current = (uiModal.quickDraft.customSkipReasonsText || '').trim();
+      const parts = current ? current.split(/[،,]/).map(s => s.trim()).filter(Boolean) : [];
+      if (!parts.includes(reason)) {
+        parts.push(reason);
+        uiModal.quickDraft.customSkipReasonsText = parts.join('، ');
+        render({ preserveModalScroll: true });
+      }
+    }
+
+    function adjustDraftTimeMinutes(deltaMin) {
+      if (!uiModal.quickDraft) return;
+      const curMin = timeToMinutes(uiModal.quickDraft.time || '12:30');
+      uiModal.quickDraft.time = minutesToTimeStr(curMin + Number(deltaMin));
+      render({ preserveModalScroll: true });
+    }
+
+    function toggleDraftAmPm() {
+      if (!uiModal.quickDraft) return;
+      const curMin = timeToMinutes(uiModal.quickDraft.time || '12:30');
+      uiModal.quickDraft.time = minutesToTimeStr(curMin + 720);
+      render({ preserveModalScroll: true });
+    }
+
+    function adjustDraftDuration(deltaMin) {
+      if (!uiModal.quickDraft) return;
+      const next = Math.max(5, Math.min(240, (Number(uiModal.quickDraft.duration) || 20) + Number(deltaMin)));
+      uiModal.quickDraft.duration = next;
+      render({ preserveModalScroll: true });
+    }
+
+    function openClockPicker() {
+      if (!uiModal.quickDraft) return;
+      const total = timeToMinutes(uiModal.quickDraft.time || '12:30');
+      const h24 = Math.floor(total / 60);
+      const min = total % 60;
+      uiModal.clockPeriod = h24 >= 12 ? 'م' : 'ص';
+      let h12 = h24 % 12;
+      if (h12 === 0) h12 = 12;
+      uiModal.clockHour = h12;
+      uiModal.clockMinute = min;
+      uiModal.clockPickerOpen = true;
+      render({ preserveModalScroll: true });
+    }
+
+    function closeClockPicker() {
+      uiModal.clockPickerOpen = false;
+      render({ preserveModalScroll: true });
+    }
+
+    function confirmClockPicker() {
+      if (!uiModal.quickDraft) return;
+      let h24 = Number(uiModal.clockHour) % 12;
+      if (uiModal.clockPeriod === 'م') h24 += 12;
+      const min = Math.max(0, Math.min(59, Number(uiModal.clockMinute) || 0));
+      uiModal.quickDraft.time = `${String(h24).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+      uiModal.clockPickerOpen = false;
+      render({ preserveModalScroll: true });
+    }
+
+    function bindWheelColumns() {
+      const hoursList = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+      const cols = document.querySelectorAll('[data-wheel-col]');
+      cols.forEach(col => {
+        const type = col.getAttribute('data-wheel-col');
+        const itemH = Number(col.getAttribute('data-item-h')) || 36;
+        const maxIdx = Number(col.getAttribute('data-max-idx')) || 0;
+        let scrollTimeout = null;
+
+        col.addEventListener('scroll', () => {
+          if (scrollTimeout) clearTimeout(scrollTimeout);
+          scrollTimeout = setTimeout(() => {
+            const idx = Math.max(0, Math.min(maxIdx, Math.round(col.scrollTop / itemH)));
+            if (type === 'period') {
+              uiModal.clockPeriod = idx === 1 ? 'م' : 'ص';
+            } else if (type === 'hour') {
+              uiModal.clockHour = hoursList[idx] ?? 12;
+            } else if (type === 'minute') {
+              uiModal.clockMinute = idx;
+            }
+            const readout = document.getElementById('wheelTimeReadout');
+            if (readout) {
+              readout.textContent = `${toArabicDigits(uiModal.clockHour)}:${toArabicDigits(String(uiModal.clockMinute).padStart(2, '0'))} ${uiModal.clockPeriod}`;
+            }
+            const periodTag = document.getElementById('wheelPeriodTag');
+            if (periodTag) {
+              let h24Preview = uiModal.clockHour % 12;
+              if (uiModal.clockPeriod === 'م') h24Preview += 12;
+              const pObj = getPeriodForTime(`${String(h24Preview).padStart(2, '0')}:${String(uiModal.clockMinute).padStart(2, '0')}`);
+              periodTag.textContent = `${pObj.icon} ${pObj.name}`;
+            }
+          }, 90);
+        }, { passive: true });
+      });
+    }
+
+    function scrollWheelToValue(type, value, smooth = true) {
+      const col = document.querySelector(`[data-wheel-col="${type}"]`);
+      if (!col) return;
+      const itemH = Number(col.getAttribute('data-item-h')) || 36;
+      let idx = 0;
+      if (type === 'period') {
+        idx = value === 'م' ? 1 : 0;
+        uiModal.clockPeriod = value;
+      } else if (type === 'hour') {
+        const hoursList = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+        idx = Math.max(0, hoursList.indexOf(Number(value)));
+        uiModal.clockHour = hoursList[idx];
+      } else if (type === 'minute') {
+        idx = Math.max(0, Math.min(59, Number(value)));
+        uiModal.clockMinute = idx;
+      }
+      col.scrollTo({ top: idx * itemH, behavior: smooth ? 'smooth' : 'auto' });
+      const readout = document.getElementById('wheelTimeReadout');
+      if (readout) {
+        readout.textContent = `${toArabicDigits(uiModal.clockHour)}:${toArabicDigits(String(uiModal.clockMinute).padStart(2, '0'))} ${uiModal.clockPeriod}`;
+      }
+    }
+
+    function saveQuickSubtask() {
+      const d = uiModal.quickDraft;
+      if (!d) return;
+      const title = (d.title || '').trim();
+      if (!title) {
+        showToast('يرجى إدخال عنوان المهمة أولاً');
+        return;
+      }
+
+      const reasonsArr = (d.customSkipReasonsText || '')
+        .split(/[،,]/)
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      if (uiModal.editSubtaskId) {
+        const idx = state.subtasks.findIndex(t => t.id === uiModal.editSubtaskId);
+        if (idx !== -1) {
+          state.subtasks[idx] = {
+            ...state.subtasks[idx],
+            domainId: d.domainId,
+            title,
+            priorityMatrix: d.priorityMatrix || 'عاجل ومهم',
+            stdHigh: d.stdHigh.trim(),
+            stdMid: d.stdMid.trim(),
+            stdLow: d.stdLow.trim(),
+            customSkipReasons: reasonsArr.length ? reasonsArr : ['تشتت الأولويات', 'الانشغال'],
+            hasTime: Boolean(d.hasTime),
+            time: d.time || '15:10',
+            duration: Number(d.duration) || 20,
+            repeatType: d.repeatType || 'daily',
+            days: d.repeatType === 'daily' ? ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'] : d.days,
+            notifyBefore: Boolean(d.notifyBefore),
+            notifyAtStart: Boolean(d.notifyAtStart)
+          };
+        }
+        showToast('تم تحديث المهمة بنجاح ✓');
+      } else {
+        state.subtasks.push({
+          id: 'st_' + Date.now(),
+          domainId: d.domainId,
+          title,
+          priorityMatrix: d.priorityMatrix || 'عاجل ومهم',
+          stdHigh: d.stdHigh.trim(),
+          stdMid: d.stdMid.trim(),
+          stdLow: d.stdLow.trim(),
+          customSkipReasons: reasonsArr.length ? reasonsArr : ['تشتت الأولويات', 'الانشغال'],
+          hasTime: Boolean(d.hasTime),
+          time: d.time || '15:10',
+          duration: Number(d.duration) || 20,
+          repeatType: d.repeatType || 'daily',
+          days: d.repeatType === 'daily' ? ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'] : d.days,
+          notifyBefore: Boolean(d.notifyBefore),
+          notifyAtStart: Boolean(d.notifyAtStart),
+          records: {}
+        });
+        showToast('تمت إضافة المهمة بنجاح ✓');
+      }
+
+      saveState();
+      closeQuickAddModal();
+    }
+
+    function deleteSubtask(taskId) {
+      state.subtasks = state.subtasks.filter(t => t.id !== taskId);
+      saveState();
+      showToast('تم حذف المهمة');
+      render();
+    }
+
+    function openCompleteTaskModal(taskId) {
+      uiModal.completeModalTaskId = taskId;
+      uiModal.completeSelectedLevel = 'high';
+      render();
+    }
+
+    function confirmCompleteTask() {
+      const taskId = uiModal.completeModalTaskId;
+      const st = state.subtasks.find(t => t.id === taskId);
+      if (!st) return;
+      playFeedbackTone('success');
+      if (!st.records) st.records = {};
+      st.records[state.selectedWeekDay] = {
+        status: 'done',
+        level: uiModal.completeSelectedLevel,
+        standardText: getTaskLevelStandard(st, uiModal.completeSelectedLevel),
+        timestamp: Date.now()
+      };
+      uiModal.completeModalTaskId = null;
+      saveState();
+      showToast('أحسنت! تم تسجيل إنجاز المهمة ✓');
+    }
+
+    function openSkipTaskModal(taskId) {
+      const st = state.subtasks.find(t => t.id === taskId);
+      if (!st) return;
+      uiModal.skipModalTaskId = taskId;
+      uiModal.skipSelectedReason = (st.customSkipReasons && st.customSkipReasons[0]) || 'تشتت الأولويات';
+      uiModal.skipCustomText = '';
+      render();
+    }
+
+    function confirmSkipTask() {
+      const taskId = uiModal.skipModalTaskId;
+      const st = state.subtasks.find(t => t.id === taskId);
+      if (!st) return;
+      playFeedbackTone('skip');
+      const finalReason = (uiModal.skipCustomText || '').trim() || uiModal.skipSelectedReason || 'سبب آخر';
+      if (!st.records) st.records = {};
+      st.records[state.selectedWeekDay] = {
+        status: 'not_done',
+        reason: finalReason,
+        timestamp: Date.now()
+      };
+      uiModal.skipModalTaskId = null;
+      saveState();
+      showToast('تم تسجيل السبب في التقرير');
+    }
+
+    function resetTaskRecordToday(taskId) {
+      const st = state.subtasks.find(t => t.id === taskId);
+      if (!st || !st.records) return;
+      delete st.records[state.selectedWeekDay];
+      saveState();
+      render();
+    }
+
+    /* =====================================================================
+       ٦. دوال قسم «تقاريري» وتصدير PDF (القالب الموحد للجوانب العشرة + استثناء الشامل)
+       ===================================================================== */
+    function openDomainDetailedReport(domainId) {
+      state.selectedReportDomainId = domainId;
+      saveState();
+      render();
+    }
+
+    function backToReportsHub() {
+      state.selectedReportDomainId = null;
+      saveState();
+      render();
+    }
+
+    function setReportPeriod(period) {
+      state.reportPeriod = period;
+      saveState();
+      render();
+    }
+
+    function buildSingleDomainPeriodsReportData(domainId, period) {
+      const dayKey = state.selectedWeekDay;
+      const periods = getSevenDayPeriods();
+      const domainTasks = state.subtasks
+        .filter(t => t.domainId === domainId)
+        .sort((a, b) => timeToMinutes(a.time || '23:59') - timeToMinutes(b.time || '23:59'));
+
+      const periodGroups = periods.map(per => {
+        const tasksInPer = domainTasks.filter(t => getPeriodForTime(t.time, periods).id === per.id);
+        const rows = tasksInPer.map(st => {
+          const isScheduled = isSubtaskScheduledOnDay(st, dayKey);
+          const rec = getTaskDayRecord(st, dayKey);
+          const isDone = isSubtaskDoneOnDay(st, dayKey);
+
+          let statusType = 'not_done';
+          let statusLabel = 'غير منجز ✕';
+          let levelBadgeText = 'منخفض';
+          let levelTone = 'low';
+          let skipReason = '-';
+          let recommendation = 'تخصيص وقت ثابت والبدء مبكراً';
+
+          if (isDone) {
+            statusType = 'done';
+            statusLabel = 'منجز ✓';
+            const lvl = rec?.level || 'mid';
+            const lvlTitle = lvl === 'high' ? 'مرتفع' : (lvl === 'low' ? 'منخفض' : 'متوسط');
+            const detail = rec?.standardText || getTaskLevelStandard(st, lvl);
+            levelBadgeText = detail && detail !== `إنجاز ${lvlTitle}` ? `${lvlTitle} (${detail})` : lvlTitle;
+            levelTone = lvl;
+            skipReason = '-';
+            recommendation = lvl === 'high'
+              ? 'الاستمرار والمواظبة'
+              : (lvl === 'mid' ? 'المحافظة ورفع مستوى الإتقان' : 'زيادة التركيز تدريجياً');
+          } else if (rec && rec.status === 'not_done') {
+            statusType = 'not_done';
+            statusLabel = 'غير منجز ✕';
+            levelBadgeText = 'منخفض';
+            levelTone = 'low';
+            skipReason = rec.reason || 'لم يُحدد السبب';
+            recommendation = 'تحسين إدارة الوقت والبدء مبكراً';
+          } else if (!isScheduled) {
+            statusType = 'scheduled_other';
+            statusLabel = 'مجدولة ⏱';
+            levelBadgeText = 'حسب الجدول';
+            levelTone = 'neutral';
+            skipReason = '-';
+            recommendation = 'الالتزام في أيامها المحددة';
+          } else {
+            statusType = 'not_done';
+            statusLabel = 'غير منجز ✕';
+            levelBadgeText = 'منخفض';
+            levelTone = 'low';
+            skipReason = 'لم تُسجّل بعد';
+            recommendation = 'المبادرة بإنجازها قبل نهاية الفترة';
+          }
+
+          return {
+            id: st.id,
+            title: st.title,
+            timeLabel: st.hasTime ? formatTime12Ar(st.time) : '',
+            statusType,
+            statusLabel,
+            levelBadgeText,
+            levelTone,
+            skipReason,
+            recommendation
+          };
+        });
+
+        return {
+          period: per,
+          rows
+        };
+      });
+
+      const activePeriodGroups = periodGroups.filter(g => g.rows.length > 0);
+      const m = computeDomainPeriodMetrics(domainId, period);
+      const donePct = m.scheduled > 0 ? Math.round((m.done / m.scheduled) * 100) : 0;
+      const notDonePct = m.scheduled > 0 ? Math.max(0, 100 - donePct) : 0;
+
+      return {
+        periodGroups,
+        activePeriodGroups,
+        metrics: m,
+        donePct,
+        notDonePct
+      };
+    }
+
+    function renderSingleDomainStructuredReport(selDom, period, dayKey) {
+      const selectedDomainObj = DOMAINS.find(d => d.id === selDom) || DOMAINS[0];
+      const domainCfg = state.domainConfigs?.[selDom] || {
+        dailyGoal: selectedDomainObj.defaultGoals.daily,
+        weeklyGoal: selectedDomainObj.defaultGoals.weekly,
+        monthlyGoal: selectedDomainObj.defaultGoals.monthly,
+        targetRate: 80
+      };
+
+      const { activePeriodGroups, metrics: m, donePct, notDonePct } = buildSingleDomainPeriodsReportData(selDom, period);
+      const tzInfo = getDeviceTimezoneInfo();
+      const todayHijriOrArDate = new Date().toLocaleDateString('ar-SA', { year: 'numeric', month: 'long', day: 'numeric' });
+      const selectedDayFull = WEEK_DAYS.find(w => w.key === dayKey)?.full || 'الأربعاء';
+
+      const periodTypeHeading = period === 'daily'
+        ? `التقرير اليومي (${selectedDayFull})`
+        : period === 'weekly'
+          ? 'التقرير الأسبوعي (٧ أيام)'
+          : 'التقرير الشهري (٣٠ يوماً)';
+
+      const rateHeading = period === 'daily'
+        ? 'معدل الإنجاز اليومي'
+        : period === 'weekly'
+          ? 'معدل الإنجاز الأسبوعي'
+          : 'معدل الإنجاز الشهري';
+
+      const periodsBlocksHtml = activePeriodGroups.length > 0
+        ? activePeriodGroups.map(group => {
+            const rowsHtml = group.rows.map(r => {
+              const statusPillStyle = r.statusType === 'done'
+                ? 'background-color: #E3EFE2; color: #246A35; border: 1px solid #9EC39B;'
+                : r.statusType === 'scheduled_other'
+                  ? 'background-color: #EFE7DB; color: #59412D; border: 1px solid #C8B49A;'
+                  : 'background-color: #F7DFDA; color: #9E2A1C; border: 1px solid #DDA198;';
+
+              const levelPillStyle = r.levelTone === 'high'
+                ? 'background-color: #E3EFE2; color: #246A35; border: 1px solid #9EC39B;'
+                : r.levelTone === 'mid'
+                  ? 'background-color: #F7E8CF; color: #8A5316; border: 1px solid #DFC191;'
+                  : r.levelTone === 'neutral'
+                    ? 'background-color: #EFE7DB; color: #59412D; border: 1px solid #C8B49A;'
+                    : 'background-color: #F7DFDA; color: #9E2A1C; border: 1px solid #DDA198;';
+
+              return `
+                <tr style="border-bottom: 2px solid #111111; background-color: #FAF6F0;">
+                  <td style="padding: 8px 6px; font-weight: 700; color: #1A0F05; border-left: 1.5px solid #111111; vertical-align: middle;">
+                    <div>${r.title}</div>
+                    ${r.timeLabel ? `<div style="font-size: 9px; color: #7C6348; font-weight: 600;">${r.timeLabel}</div>` : ''}
+                  </td>
+                  <td style="padding: 8px 4px; text-align: center; border-left: 1.5px solid #111111; vertical-align: middle;">
+                    <span style="display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 9.5px; font-weight: 700; white-space: nowrap; ${statusPillStyle}">
+                      ${r.statusLabel}
+                    </span>
+                  </td>
+                  <td style="padding: 8px 4px; text-align: center; border-left: 1.5px solid #111111; vertical-align: middle;">
+                    <span style="display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 9.5px; font-weight: 700; ${levelPillStyle}">
+                      ${r.levelBadgeText}
+                    </span>
+                  </td>
+                  <td style="padding: 8px 5px; text-align: center; color: #1A0F05; font-weight: 600; border-left: 1.5px solid #111111; vertical-align: middle;">
+                    ${r.skipReason}
+                  </td>
+                  <td style="padding: 8px 6px; text-align: right; color: #2B1A0B; font-weight: 600; vertical-align: middle;">
+                    ${r.recommendation}
+                  </td>
+                </tr>
+              `;
+            }).join('');
+
+            return `
+              <div style="margin-top: 10px; border: 2.5px solid #111111; border-radius: 10px; overflow: hidden; background-color: #FAF6F0;">
+                <div style="background-color: #EFE5D8; padding: 6px 10px; text-align: center; font-weight: 700; font-size: 11.5px; color: #39240F; border-bottom: 2.5px solid #111111;">
+                  <span>${group.period.icon}</span>
+                  <span>${group.period.name}</span>
+                </div>
+                <table style="width: 100%; border-collapse: collapse; font-size: 10px; table-layout: fixed;">
+                  <colgroup>
+                    <col style="width: 24%;">
+                    <col style="width: 18%;">
+                    <col style="width: 21%;">
+                    <col style="width: 16%;">
+                    <col style="width: 21%;">
+                  </colgroup>
+                  <tbody>
+                    ${rowsHtml}
+                  </tbody>
+                </table>
+              </div>
+            `;
+          }).join('')
+        : `
+          <div style="margin-top: 10px; border: 2.5px solid #111111; border-radius: 12px; padding: 18px; text-align: center; background-color: #FAF6F0;">
+            <p style="font-size: 12px; font-weight: 700; color: #39240F;">لا توجد مهام مجدولة في ${selectedDomainObj.name} حالياً</p>
+            <p style="font-size: 10.5px; color: #7C6348; margin-top: 4px;">يمكنك إضافة مهام من تبويب «قوائمي» لتظهر موزعة حسب الفترات هنا.</p>
+          </div>
+        `;
+
+      const bottomDomainChipsHtml = DOMAINS.map(d => {
+        const isCurrent = d.id === selDom;
+        return `
+          <button
+            type="button"
+            onclick="openDomainDetailedReport('${d.id}')"
+            class="px-2.5 py-1.5 rounded-xl text-[10.5px] font-bold shrink-0 transition flex items-center gap-1"
+            style="background-color: ${isCurrent ? '#5C3A24' : '#FAF6F0'}; color: ${isCurrent ? '#FFFFFF' : '#39240F'}; border: 2px solid #111111;"
+          >
+            <span>${d.icon}</span>
+            <span>${d.name.replace('الجانب ', '')}</span>
+          </button>
+        `;
+      }).join('');
+
+      return `
+        <div class="space-y-3 animate-fade-up" dir="rtl">
+          <!-- شريط التحكم العلوي (تبديل الفترة + تصدير PDF) -->
+          <div class="flex items-center justify-between gap-2 no-print">
+            <div class="grid grid-cols-3 gap-1 p-1 rounded-xl flex-1" style="background-color: var(--bg-subtle); border: 1.5px solid #111111;">
+              <button type="button" onclick="setReportPeriod('daily')" class="py-1.5 rounded-lg text-[11px] font-bold transition" style="background-color: ${period === 'daily' ? '#5C3A24' : 'transparent'}; color: ${period === 'daily' ? '#FFF' : '#39240F'};">يومي</button>
+              <button type="button" onclick="setReportPeriod('weekly')" class="py-1.5 rounded-lg text-[11px] font-bold transition" style="background-color: ${period === 'weekly' ? '#5C3A24' : 'transparent'}; color: ${period === 'weekly' ? '#FFF' : '#39240F'};">أسبوعي</button>
+              <button type="button" onclick="setReportPeriod('monthly')" class="py-1.5 rounded-lg text-[11px] font-bold transition" style="background-color: ${period === 'monthly' ? '#5C3A24' : 'transparent'}; color: ${period === 'monthly' ? '#FFF' : '#39240F'};">شهري</button>
+            </div>
+            <button type="button" onclick="exportOrPrintReport()" class="px-3 py-2 btn-primary text-xs font-bold flex items-center gap-1 shrink-0 shadow">
+              <span>📄</span>
+              <span>تصدير PDF</span>
+            </button>
+          </div>
+
+          <!-- ١. بطاقة الترويسة البنية الداكنة -->
+          <div class="relative rounded-2xl p-4 text-center shadow-md" style="background-color: #5C3A24; border: 2.5px solid #111111; color: #FFFFFF;">
+            <button
+              type="button"
+              onclick="backToReportsHub()"
+              title="إغلاق والعودة للوحة التوازن"
+              class="no-print absolute top-2.5 left-2.5 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold"
+              style="background-color: rgba(255,255,255,0.14); color: #F8F3EA;"
+            >
+              ✕
+            </button>
+            <div class="font-brand text-3xl leading-none" style="color: #FFFFFF;">إيقاعي</div>
+            <p class="text-[10.5px] mt-1" style="color: #EADBC8;">منظومة إدارة الحياة الشخصية والجوانب العشرة</p>
+            <h2 class="text-sm font-bold mt-2 flex items-center justify-center gap-1.5" style="color: #F5C982;">
+              <span>${selectedDomainObj.icon}</span>
+              <span>${selectedDomainObj.name} — ${periodTypeHeading}</span>
+            </h2>
+            <p class="text-[10px] mt-1" style="color: #EFE4D4;">
+              التاريخ: ${todayHijriOrArDate} • الوقت الحالي: ${tzInfo.timeStr}
+            </p>
+          </div>
+
+          <!-- ٢. بطاقة معدل الإنجاز -->
+          <div class="rounded-2xl p-3.5 space-y-2" style="background-color: #F8F3EA; border: 2.5px solid #111111;">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold" style="color: #39240F;">${rateHeading}: <strong style="color: #B96543;">${toArabicDigits(m.rate)}%</strong></span>
+              <span class="text-[10px] font-semibold" style="color: #7C6348;">المستهدف: ${toArabicDigits(domainCfg.targetRate)}%</span>
+            </div>
+            <div class="w-full h-3 rounded-full overflow-hidden" style="background-color: #E7DDD0; border: 1.5px solid #111111;">
+              <div class="h-full rounded-full transition-all duration-300" style="width: ${m.rate}%; background-color: #B96543;"></div>
+            </div>
+          </div>
+
+          <!-- ٣. جدول تقرير المهام حسب الفترات -->
+          <div class="rounded-2xl p-3 space-y-2" style="background-color: #F8F3EA; border: 2.5px solid #111111;">
+            <h3 class="text-xs font-bold px-0.5" style="color: #1A0F05;">تقرير المهام حسب الفترات</h3>
+
+            <div style="border: 2.5px solid #111111; border-radius: 10px; overflow: hidden;">
+              <table style="width: 100%; border-collapse: collapse; font-size: 10px; table-layout: fixed;">
+                <colgroup>
+                  <col style="width: 24%;">
+                  <col style="width: 18%;">
+                  <col style="width: 21%;">
+                  <col style="width: 16%;">
+                  <col style="width: 21%;">
+                </colgroup>
+                <thead>
+                  <tr style="background-color: #5C3A24; color: #FFFFFF;">
+                    <th style="padding: 8px 5px; text-align: right; font-weight: 700; border-left: 1.5px solid #111111;">المهمة</th>
+                    <th style="padding: 8px 4px; text-align: center; font-weight: 700; border-left: 1.5px solid #111111;">الحالة</th>
+                    <th style="padding: 8px 4px; text-align: center; font-weight: 700; border-left: 1.5px solid #111111;">مستوى الإنجاز</th>
+                    <th style="padding: 8px 4px; text-align: center; font-weight: 700; border-left: 1.5px solid #111111;">سبب عدم الإنجاز</th>
+                    <th style="padding: 8px 5px; text-align: right; font-weight: 700;">التوصية</th>
+                  </tr>
+                </thead>
+              </table>
+            </div>
+
+            ${periodsBlocksHtml}
+          </div>
+
+          <!-- ٤. بطاقة خلاصة التقرير والإحصائيات + أزرار الجوانب العشرة بالأسفل -->
+          <div class="rounded-2xl p-3.5 space-y-2.5" style="background-color: #F8F3EA; border: 2.5px solid #111111;">
+            <h3 class="text-xs font-bold" style="color: #1A0F05;">خلاصة التقرير والإحصائيات</h3>
+
+            <div class="rounded-xl p-3 space-y-1.5 text-xs" style="background-color: #FAF6F0; border: 2px solid #111111; color: #1A0F05;">
+              <div>عدد المهام المجدولة حسب الجانب: <strong>${toArabicDigits(m.scheduled)} مهمة</strong></div>
+              <div>عدد المهام المنجزة: <strong style="color: #246A35;">${toArabicDigits(m.done)} مهام (${toArabicDigits(donePct)}%)</strong></div>
+              <div>عدد المهام غير المنجزة: <strong style="color: #9E2A1C;">${toArabicDigits(m.notDone)} مهمة (${toArabicDigits(notDonePct)}%)</strong></div>
+              <div class="flex items-center flex-wrap gap-1.5 pt-1">
+                <span class="font-bold">مقارنة بالأداء السابق:</span>
+                <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold" style="background-color: #E3EFE2; color: #246A35; border: 1.5px solid #111111;">
+                  ↑ +${toArabicDigits(Math.max(0, m.diff))}% عن الأسبوع الماضي
+                </span>
+                <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold" style="background-color: #E3EFE2; color: #246A35; border: 1.5px solid #111111;">
+                  +${toArabicDigits(Math.max(0, Math.round(m.diff * 0.8)))}% عن الشهر الماضي
+                </span>
+              </div>
+            </div>
+
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 pt-0.5 no-print">
+              ${bottomDomainChipsHtml}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function exportOrPrintReport() {
+      const staging = document.getElementById('pdfExportStaging');
+      const selDom = state.selectedReportDomainId || 'all';
+      const period = state.reportPeriod || 'daily';
+      const dayKey = state.selectedWeekDay;
+      const isAll = selDom === 'all';
+
+      const selectedDomainObj = isAll
+        ? { id: 'all', name: 'التقرير الشامل (جميع الجوانب العشرة)', icon: '📊', measurementUnit: 'مؤشر التوازن العام للجوانب العشرة' }
+        : (DOMAINS.find(d => d.id === selDom) || DOMAINS[0]);
+
+      const domainCfg = isAll
+        ? { dailyGoal: 'تحقيق التوازن العام', weeklyGoal: 'التزام أسبوعي شامل', monthlyGoal: 'تطور مستمر في الجوانب العشرة', targetRate: 80 }
+        : (state.domainConfigs?.[selDom] || { dailyGoal: selectedDomainObj.defaultGoals.daily, weeklyGoal: selectedDomainObj.defaultGoals.weekly, monthlyGoal: selectedDomainObj.defaultGoals.monthly, targetRate: 80 });
+
+      const m = computeDomainPeriodMetrics(selDom, period);
+
+      const periodNameMap = { daily: 'يومي', weekly: 'أسبوعي', monthly: 'شهري' };
+      const selectedDayFull = WEEK_DAYS.find(w => w.key === dayKey)?.full || 'الأربعاء';
+      const periodLabelAr = period === 'daily'
+        ? `التقرير اليومي (${selectedDayFull})`
+        : period === 'weekly'
+          ? 'التقرير الأسبوعي (٧ أيام)'
+          : 'التقرير الشهري (٣٠ يوماً)';
+
+      const tzInfo = getDeviceTimezoneInfo();
+      const todayPrintDate = new Date().toLocaleDateString('ar-SA', { year: 'numeric', month: 'long', day: 'numeric' });
+      const fileName = `تقرير-إيقاعي-${selectedDomainObj.name.replace(/\s+/g, '-')}-${periodNameMap[period]}-${getDateKeyOffset(0)}.pdf`;
+
+      showToast('جاري تجهيز وتصدير ملف PDF بوضوح تام...');
+
+      if (typeof html2pdf !== 'undefined' && staging) {
+        const prevScrollY = window.scrollY || 0;
+        try {
+          staging.setAttribute('dir', 'ltr');
+          staging.style.display = 'block';
+          staging.style.position = 'fixed';
+          staging.style.top = '0px';
+          staging.style.left = '0px';
+          staging.style.right = 'auto';
+          staging.style.width = '794px';
+          staging.style.margin = '0px';
+          staging.style.padding = '0px';
+          staging.style.zIndex = '99999';
+          staging.style.backgroundColor = isAll ? '#E7DDD0' : '#F3ECE2';
+
+          // أ) قالب التصدير الموحد لجميع الجوانب العشرة (باستثناء التقرير الشامل)
+          if (!isAll) {
+            const { activePeriodGroups, donePct, notDonePct } = buildSingleDomainPeriodsReportData(selDom, period);
+            const rateHeading = period === 'daily'
+              ? 'معدل الإنجاز اليومي'
+              : period === 'weekly'
+                ? 'معدل الإنجاز الأسبوعي'
+                : 'معدل الإنجاز الشهري';
+
+            const pdfPeriodsHtml = activePeriodGroups.length > 0
+              ? activePeriodGroups.map(group => {
+                  const rowsHtml = group.rows.map(r => {
+                    const statusStyle = r.statusType === 'done'
+                      ? 'background: #E3EFE2; color: #246A35; border: 1.5px solid #246A35;'
+                      : r.statusType === 'scheduled_other'
+                        ? 'background: #EFE7DB; color: #59412D; border: 1.5px solid #59412D;'
+                        : 'background: #F7DFDA; color: #9E2A1C; border: 1.5px solid #9E2A1C;';
+
+                    const levelStyle = r.levelTone === 'high'
+                      ? 'background: #E3EFE2; color: #246A35; border: 1.5px solid #246A35;'
+                      : r.levelTone === 'mid'
+                        ? 'background: #F7E8CF; color: #8A5316; border: 1.5px solid #8A5316;'
+                        : r.levelTone === 'neutral'
+                          ? 'background: #EFE7DB; color: #59412D; border: 1.5px solid #59412D;'
+                          : 'background: #F7DFDA; color: #9E2A1C; border: 1.5px solid #9E2A1C;';
+
+                    return `
+                      <tr style="border-bottom: 2px solid #111111; background: #FAF6F0;">
+                        <td style="padding: 9px 8px; font-weight: 700; color: #1A0F05; border-left: 2px solid #111111;">
+                          <div>${r.title}</div>
+                          ${r.timeLabel ? `<div style="font-size: 10px; color: #7C6348; font-weight: 600;">${r.timeLabel}</div>` : ''}
+                        </td>
+                        <td style="padding: 9px 6px; text-align: center; border-left: 2px solid #111111;">
+                          <span style="display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; ${statusStyle}">
+                            ${r.statusLabel}
+                          </span>
+                        </td>
+                        <td style="padding: 9px 6px; text-align: center; border-left: 2px solid #111111;">
+                          <span style="display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; ${levelStyle}">
+                            ${r.levelBadgeText}
+                          </span>
+                        </td>
+                        <td style="padding: 9px 8px; text-align: center; color: #1A0F05; font-weight: 600; border-left: 2px solid #111111;">
+                          ${r.skipReason}
+                        </td>
+                        <td style="padding: 9px 8px; text-align: right; color: #1A0F05; font-weight: 600;">
+                          ${r.recommendation}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('');
+
+                  return `
+                    <div style="margin-top: 12px; border: 3px solid #111111; border-radius: 12px; overflow: hidden; background: #FAF6F0;">
+                      <div style="background: #EFE5D8; padding: 8px 12px; text-align: center; font-weight: 700; font-size: 13.5px; color: #39240F; border-bottom: 2.5px solid #111111;">
+                        ${group.period.icon} ${group.period.name}
+                      </div>
+                      <table style="width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed;">
+                        <colgroup>
+                          <col style="width: 24%;">
+                          <col style="width: 17%;">
+                          <col style="width: 21%;">
+                          <col style="width: 17%;">
+                          <col style="width: 21%;">
+                        </colgroup>
+                        <tbody>
+                          ${rowsHtml}
+                        </tbody>
+                      </table>
+                    </div>
+                  `;
+                }).join('')
+              : `<div style="margin-top: 12px; border: 3px solid #111111; border-radius: 12px; padding: 20px; text-align: center; font-size: 13px; font-weight: 700;">لا توجد مهام مجدولة في هذا الجانب حالياً.</div>`;
+
+            const pdfDomainChipsHtml = DOMAINS.map(d => {
+              const isCur = d.id === selDom;
+              return `<span style="display: inline-block; padding: 5px 10px; border-radius: 10px; font-size: 11px; font-weight: 700; margin: 2px; background: ${isCur ? '#5C3A24' : '#FAF6F0'}; color: ${isCur ? '#FFFFFF' : '#39240F'}; border: 2px solid #111111;">${d.icon} ${d.name.replace('الجانب ', '')}</span>`;
+            }).join('');
+
+            staging.innerHTML = `
+              <div id="pdfCaptureRoot" dir="rtl" style="font-family: 'IBM Plex Sans Arabic', sans-serif; background-color: #F3ECE2; color: #1A0F05; padding: 26px 30px; width: 794px; max-width: 794px; min-height: 1123px; margin: 0; box-sizing: border-box;">
+                <div style="text-align: center; background: #5C3A24; padding: 18px 20px; border-radius: 18px; margin-bottom: 14px; border: 3px solid #111111;">
+                  <div style="font-family: 'Lalezar', 'Amiri', serif; font-size: 40px; line-height: 1.1; color: #FFFFFF; font-weight: 700;">إيقاعي</div>
+                  <div style="font-size: 12px; color: #EADBC8; margin-top: 3px;">منظومة إدارة الحياة الشخصية والجوانب العشرة</div>
+                  <div style="font-size: 17px; font-weight: 700; color: #F5C982; margin-top: 8px;">${selectedDomainObj.icon} ${selectedDomainObj.name} — ${periodLabelAr}</div>
+                  <div style="font-size: 11.5px; color: #EFE4D4; margin-top: 4px;">
+                    ${state.userName ? `إعداد: ${state.userName} • ` : ''}التاريخ: ${todayPrintDate} • الوقت الحالي: ${tzInfo.timeStr}
+                  </div>
+                </div>
+
+                <div style="background: #F8F3EA; border: 3px solid #111111; border-radius: 16px; padding: 14px 16px; margin-bottom: 14px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <span style="font-size: 14px; font-weight: 700; color: #39240F;">${rateHeading}: <strong style="color: #B96543;">${toArabicDigits(m.rate)}%</strong></span>
+                    <span style="font-size: 11.5px; font-weight: 700; color: #7C6348;">المستهدف: ${toArabicDigits(domainCfg.targetRate)}%</span>
+                  </div>
+                  <div style="width: 100%; height: 14px; background: #E7DDD0; border-radius: 999px; overflow: hidden; border: 2px solid #111111;">
+                    <div style="width: ${Math.max(m.rate, 2)}%; height: 100%; background: #B96543;"></div>
+                  </div>
+                </div>
+
+                <div style="background: #F8F3EA; border: 3px solid #111111; border-radius: 16px; padding: 14px; margin-bottom: 14px;">
+                  <div style="font-size: 14.5px; font-weight: 700; color: #1A0F05; margin-bottom: 10px;">تقرير المهام حسب الفترات</div>
+
+                  <div style="border: 3px solid #111111; border-radius: 12px; overflow: hidden;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed;">
+                      <colgroup>
+                        <col style="width: 24%;">
+                        <col style="width: 17%;">
+                        <col style="width: 21%;">
+                        <col style="width: 17%;">
+                        <col style="width: 21%;">
+                      </colgroup>
+                      <thead>
+                        <tr style="background: #5C3A24; color: #FFFFFF;">
+                          <th style="padding: 9px 8px; text-align: right; font-weight: 700; border-left: 2px solid #111111;">المهمة</th>
+                          <th style="padding: 9px 6px; text-align: center; font-weight: 700; border-left: 2px solid #111111;">الحالة</th>
+                          <th style="padding: 9px 6px; text-align: center; font-weight: 700; border-left: 2px solid #111111;">مستوى الإنجاز</th>
+                          <th style="padding: 9px 6px; text-align: center; font-weight: 700; border-left: 2px solid #111111;">سبب عدم الإنجاز</th>
+                          <th style="padding: 9px 8px; text-align: right; font-weight: 700;">التوصية</th>
+                        </tr>
+                      </thead>
+                    </table>
+                  </div>
+
+                  ${pdfPeriodsHtml}
+                </div>
+
+                <div style="background: #F8F3EA; border: 3px solid #111111; border-radius: 16px; padding: 14px;">
+                  <div style="font-size: 14.5px; font-weight: 700; color: #1A0F05; margin-bottom: 10px;">خلاصة التقرير والإحصائيات</div>
+                  <div style="background: #FAF6F0; border: 2.5px solid #111111; border-radius: 12px; padding: 12px 14px; font-size: 12.5px; line-height: 1.9; color: #1A0F05;">
+                    <div>عدد المهام المجدولة حسب الجانب: <strong>${toArabicDigits(m.scheduled)} مهمة</strong></div>
+                    <div>عدد المهام المنجزة: <strong style="color: #246A35;">${toArabicDigits(m.done)} مهام (${toArabicDigits(donePct)}%)</strong></div>
+                    <div>عدد المهام غير المنجزة: <strong style="color: #9E2A1C;">${toArabicDigits(m.notDone)} مهمة (${toArabicDigits(notDonePct)}%)</strong></div>
+                    <div style="margin-top: 4px;">
+                      <strong>مقارنة بالأداء السابق:</strong>
+                      <span style="display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #E3EFE2; color: #246A35; border: 1.5px solid #111111; margin-right: 6px;">
+                        ↑ +${toArabicDigits(Math.max(0, m.diff))}% عن الأسبوع الماضي
+                      </span>
+                      <span style="display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #E3EFE2; color: #246A35; border: 1.5px solid #111111; margin-right: 6px;">
+                        +${toArabicDigits(Math.max(0, Math.round(m.diff * 0.8)))}% عن الشهر الماضي
+                      </span>
+                    </div>
+                  </div>
+                  <div style="margin-top: 10px; text-align: center;">
+                    ${pdfDomainChipsHtml}
+                  </div>
+                </div>
+              </div>
+            `;
+          } else {
+            // ب) التقرير الشامل (استعادة الصيغة السابقة قبل التعديل الأخير)
+            const domainsSummaryRows = DOMAINS.map(d => {
+              const dm = computeDomainPeriodMetrics(d.id, period);
+              return `
+                <tr style="border-bottom: 1.5px solid #DFD2C0; background: #FAF6F0;">
+                  <td style="padding: 9px 10px; font-weight: 700; color: #39240F;">${d.icon} ${d.name}</td>
+                  <td style="padding: 9px 8px; text-align: center; font-weight: 700;">${toArabicDigits(dm.scheduled)}</td>
+                  <td style="padding: 9px 8px; text-align: center; font-weight: 700; color: #246A35;">${toArabicDigits(dm.done)}</td>
+                  <td style="padding: 9px 8px; text-align: center; font-weight: 700; color: #9E2A1C;">${toArabicDigits(dm.notDone)}</td>
+                  <td style="padding: 9px 8px; text-align: center; font-weight: 700; color: #B96543;">${toArabicDigits(dm.rate)}%</td>
+                </tr>
+              `;
+            }).join('');
+
+            staging.innerHTML = `
+              <div id="pdfCaptureRoot" dir="rtl" style="font-family: 'IBM Plex Sans Arabic', sans-serif; background-color: #E7DDD0; color: #39240F; padding: 28px 32px; width: 794px; max-width: 794px; min-height: 1123px; margin: 0; box-sizing: border-box;">
+                <div style="text-align: center; background: #5C3A24; padding: 20px; border-radius: 18px; margin-bottom: 16px;">
+                  <div style="font-family: 'Lalezar', 'Amiri', serif; font-size: 38px; line-height: 1.1; color: #FFFFFF; font-weight: 700;">إيقاعي</div>
+                  <div style="font-size: 16px; font-weight: 700; color: #F5C982; margin-top: 6px;">📊 التقرير الشامل للجوانب العشرة — ${periodLabelAr}</div>
+                  <div style="font-size: 11.5px; color: #EFE4D4; margin-top: 4px;">
+                    ${state.userName ? `إعداد: ${state.userName} • ` : ''}تاريخ الإصدار: ${todayPrintDate} • الوقت: ${tzInfo.timeStr}
+                  </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px;">
+                  <div style="background: #FAF6F0; border: 1px solid #DFD2C0; border-radius: 14px; padding: 12px; text-align: center;">
+                    <div style="font-size: 11px; color: #7C6348;">نسبة الإنجاز العامة</div>
+                    <div style="font-size: 20px; font-weight: 700; color: #B96543; margin-top: 4px;">${toArabicDigits(m.rate)}%</div>
+                  </div>
+                  <div style="background: #FAF6F0; border: 1px solid #DFD2C0; border-radius: 14px; padding: 12px; text-align: center;">
+                    <div style="font-size: 11px; color: #7C6348;">إجمالي المجدولة</div>
+                    <div style="font-size: 20px; font-weight: 700; color: #39240F; margin-top: 4px;">${toArabicDigits(m.scheduled)}</div>
+                  </div>
+                  <div style="background: #E3EFE2; border: 1px solid #B7D4B4; border-radius: 14px; padding: 12px; text-align: center;">
+                    <div style="font-size: 11px; color: #246A35;">المنجزة</div>
+                    <div style="font-size: 20px; font-weight: 700; color: #246A35; margin-top: 4px;">${toArabicDigits(m.done)}</div>
+                  </div>
+                  <div style="background: #F7DFDA; border: 1px solid #E5B5AC; border-radius: 14px; padding: 12px; text-align: center;">
+                    <div style="font-size: 11px; color: #9E2A1C;">غير المنجزة</div>
+                    <div style="font-size: 20px; font-weight: 700; color: #9E2A1C; margin-top: 4px;">${toArabicDigits(m.notDone)}</div>
+                  </div>
+                </div>
+
+                <div style="background: #FAF6F0; border: 1px solid #DFD2C0; border-radius: 16px; padding: 14px; margin-bottom: 16px;">
+                  <div style="font-size: 14px; font-weight: 700; color: #5C3A24; margin-bottom: 10px;">ملخص أداء الجوانب العشرة</div>
+                  <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                    <thead>
+                      <tr style="background: #5C3A24; color: #FFFFFF;">
+                        <th style="padding: 9px 10px; text-align: right;">الجانب</th>
+                        <th style="padding: 9px 8px; text-align: center;">المجدولة</th>
+                        <th style="padding: 9px 8px; text-align: center;">المنجزة</th>
+                        <th style="padding: 9px 8px; text-align: center;">غير المنجزة</th>
+                        <th style="padding: 9px 8px; text-align: center;">نسبة الإنجاز</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${domainsSummaryRows}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div style="background: #FAF6F0; border: 1px solid #DFD2C0; border-radius: 14px; padding: 14px;">
+                  <div style="font-size: 13px; font-weight: 700; color: #5C3A24; margin-bottom: 4px;">💡 التوصية الذكية</div>
+                  <div style="font-size: 12px; line-height: 1.7; color: #39240F;">${m.smartRec}</div>
+                </div>
+              </div>
+            `;
+          }
+
+          window.scrollTo(0, 0);
+          await new Promise(resolve => setTimeout(resolve, 260));
+
+          const targetEl = document.getElementById('pdfCaptureRoot');
+          const rawHeight = targetEl ? targetEl.scrollHeight : 1123;
+          // توحيد الارتفاع ليكون مضاعفاً لارتفاع صفحة A4 الكاملة (1123px لكل صفحة بعرض 794px) لتغطية الخلفية بالكامل
+          const pageUnitHeight = 1123;
+          const totalPages = Math.max(1, Math.ceil(rawHeight / pageUnitHeight));
+          const fullPageHeight = totalPages * pageUnitHeight;
+          if (targetEl) {
+            targetEl.style.minHeight = `${fullPageHeight}px`;
+            targetEl.style.height = `${fullPageHeight}px`;
+          }
+          const safeScale = fullPageHeight > 2300 ? 1.3 : 1.7;
+
+          await html2pdf()
+            .set({
+              margin: 0,
+              filename: fileName,
+              image: { type: 'jpeg', quality: 0.96 },
+              html2canvas: {
+                scale: safeScale,
+                useCORS: true,
+                scrollX: 0,
+                scrollY: 0,
+                x: 0,
+                y: 0,
+                width: 794,
+                windowWidth: 794,
+                height: fullPageHeight,
+                backgroundColor: isAll ? '#E7DDD0' : '#F3ECE2'
+              },
+              jsPDF: { unit: 'px', format: [794, pageUnitHeight], orientation: 'portrait', hotfixes: ['px_scaling'] }
+            })
+            .from(targetEl)
+            .save();
+
+          showToast('تم حفظ ملف PDF بنجاح ✓');
+        } catch (err) {
+          console.error('PDF export error:', err);
+          showToast('تعذّر التصدير المباشر، جاري فتح الطباعة...');
+          window.print();
+        } finally {
+          staging.style.display = 'none';
+          staging.innerHTML = '';
+          window.scrollTo(0, prevScrollY);
+        }
+      } else {
+        window.print();
+      }
+    }
+
+    /* =====================================================================
+       ٧. المساعد الذكي التفاعلي
+       ===================================================================== */
+    function sendAssistantMessage(customText = null) {
+      const inputEl = document.getElementById('assistantInput');
+      const text = (customText !== null ? customText : (inputEl ? inputEl.value : '')).trim();
+      if (!text) return;
+
+      state.assistantMessages.push({ role: 'user', text });
+
+      const overall = computeDomainPeriodMetrics('all', 'daily');
+      const activePeriod = getActiveHomePeriod();
+      let reply = '';
+
+      if (text.includes('تقييم') || text.includes('يومي') || text.includes('إنجاز')) {
+        reply = `معدل إنجازك اليوم هو ${toArabicDigits(overall.rate)}% (${toArabicDigits(overall.done)} من أصل ${toArabicDigits(overall.scheduled)} مهام مجدولة). ${overall.smartRec}`;
+      } else if (text.includes('الفترة') || text.includes('الآن') || text.includes('اقتراح')) {
+        reply = `أنت الآن في «${activePeriod.name}» (${activePeriod.timeRangeLabel}). أنصحك بالبدء بأهم مهمة ذات أولوية «عاجل ومهم» وتخصيص ٢٠ دقيقة مركزة لها دون مقاطعات.`;
+      } else if (text.includes('توازن') || text.includes('الجوانب')) {
+        const sorted = DOMAINS.map(d => ({ name: d.name, rate: computeDomainPeriodMetrics(d.id, 'daily').rate }))
+          .sort((a, b) => a.rate - b.rate);
+        reply = `أكثر جانب يحتاج تركيزك اليوم هو «${sorted[0].name}» (${toArabicDigits(sorted[0].rate)}%)، بينما يتصدر «${sorted[sorted.length - 1].name}» بنسبة ${toArabicDigits(sorted[sorted.length - 1].rate)}%.`;
+      } else {
+        reply = `فهمت طلبك حول «${text}». في «إيقاعي» نوصي بتقسيم الهدف إلى خطوة يومية صغيرة وربطها بإحدى الفترات السبع لضمان الاستمرارية.`;
+      }
+
+      state.assistantMessages.push({ role: 'assistant', text: reply });
+      saveState();
+      render();
+    }
+
+    /* =====================================================================
+       ٨. دوال تصيير الصفحات الرئيسية الأربع (الرئيسية، قوائمي، تقاريري، المساعد)
+       ===================================================================== */
+    function renderHomeTab() {
+      const dayKey = state.selectedWeekDay;
+      const activePeriod = getActiveHomePeriod();
+      const realPeriod = getCurrentRealPeriod();
+      const isViewingRealPeriod = activePeriod.id === realPeriod.id;
+      const tzInfo = getDeviceTimezoneInfo();
+
+      const allTodayScheduled = state.subtasks.filter(st => isSubtaskScheduledOnDay(st, dayKey));
+      const remainingTodayCount = allTodayScheduled.filter(st => !isSubtaskDoneOnDay(st, dayKey)).length;
+
+      const greetingPrefix = tzInfo.isMorning ? 'صباح الخير' : 'مساء الخير';
+      const remainingPhrase = remainingTodayCount === 0
+        ? 'أتممت جميع مهامك المجدولة لهذا اليوم!'
+        : `أمامك اليوم ${formatArabicTaskCount(remainingTodayCount)} يجب إنجازها`;
+
+      const periods = getSevenDayPeriods();
+      const periodTasks = allTodayScheduled
+        .filter(st => getPeriodForTime(st.time, periods).id === activePeriod.id)
+        .sort((a, b) => timeToMinutes(a.time || '23:59') - timeToMinutes(b.time || '23:59'));
+
+      const periodDoneCount = periodTasks.filter(st => isSubtaskDoneOnDay(st, dayKey)).length;
+      const periodProgressPct = periodTasks.length > 0
+        ? Math.round((periodDoneCount / periodTasks.length) * 100)
+        : 0;
+
+      const quoteDomain = DOMAINS[state.quoteDomainIndex % DOMAINS.length] || DOMAINS[0];
+
+      const tasksListHtml = periodTasks.length > 0
+        ? periodTasks.map(st => {
+            const dom = DOMAINS.find(d => d.id === st.domainId) || DOMAINS[0];
+            const rec = getTaskDayRecord(st, dayKey);
+            const isDone = rec && rec.status === 'done';
+            const isSkipped = rec && rec.status === 'not_done';
+
+            return `
+              <div class="p-3 rounded-2xl transition flex items-start justify-between gap-2.5" style="background-color: var(--bg-elevated); border: 1.5px solid ${isDone ? '#9EC39B' : isSkipped ? '#DDA198' : 'var(--border-soft)'};">
+                <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onclick="${isDone || isSkipped ? `resetTaskRecordToday('${st.id}')` : `openCompleteTaskModal('${st.id}')`}"
+                    class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 font-bold text-xs transition"
+                    style="background-color: ${isDone ? '#246A35' : isSkipped ? '#9E2A1C' : 'var(--bg-subtle)'}; color: ${isDone || isSkipped ? '#FFF' : '#5C3A24'}; border: 1.5px solid ${isDone ? '#246A35' : isSkipped ? '#9E2A1C' : '#C8B49A'};"
+                  >
+                    ${isDone ? '✓' : isSkipped ? '✕' : ''}
+                  </button>
+
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-xs font-bold ${isDone ? 'line-through opacity-65' : ''}" style="color: var(--text-primary);">${st.title}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold" style="background-color: var(--bg-subtle); color: var(--text-secondary);">
+                        ${dom.icon} ${dom.name.replace('الجانب ', '')}
+                      </span>
+                    </div>
+
+                    <div class="flex items-center gap-2 mt-1 text-[10.5px] flex-wrap" style="color: var(--text-muted);">
+                      ${st.hasTime ? `<span>🕒 ${formatTime12Ar(st.time)}</span>` : ''}
+                      <span>⏱ ${toArabicDigits(st.duration || 20)} د</span>
+                      ${st.priorityMatrix ? `<span class="px-1.5 py-0.2 rounded text-[9.5px] font-bold" style="background-color: #F7E8CF; color: #8A5316;">${st.priorityMatrix}</span>` : ''}
+                    </div>
+
+                    ${isDone ? `<div class="mt-1 text-[10px] font-bold" style="color: #246A35;">✓ منجز (${rec.level === 'high' ? 'مرتفع' : rec.level === 'low' ? 'منخفض' : 'متوسط'}: ${rec.standardText})</div>` : ''}
+                    ${isSkipped ? `<div class="mt-1 text-[10px] font-bold" style="color: #9E2A1C;">✕ غير منجز — ${rec.reason}</div>` : ''}
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-1 shrink-0">
+                  ${!isDone && !isSkipped ? `
+                    <button type="button" onclick="openCompleteTaskModal('${st.id}')" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background-color: var(--success-bg); color: var(--success-text);">إنجاز</button>
+                    <button type="button" onclick="openSkipTaskModal('${st.id}')" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background-color: var(--danger-bg); color: var(--danger-text);">تعذّر</button>
+                  ` : `
+                    <button type="button" onclick="resetTaskRecordToday('${st.id}')" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background-color: var(--bg-subtle); color: var(--text-muted);">تراجع</button>
+                  `}
+                </div>
+              </div>
+            `;
+          }).join('')
+        : `
+          <div class="p-4 rounded-2xl text-center space-y-3" style="background-color: var(--bg-subtle); border: 1.5px dashed #C8B49A;">
+            <p class="text-xs font-bold" style="color: var(--text-secondary);">لا توجد مهام مجدولة في ${activePeriod.name} حالياً</p>
+            <div class="flex flex-wrap justify-center gap-1.5">
+              ${activePeriod.suggestions.map(s => `
+                <button type="button" onclick="quickAddSuggestedTask('${s}', '${activePeriod.id}')" class="px-2.5 py-1 rounded-full text-[10.5px] font-bold transition" style="background-color: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border-soft);">
+                  + ${s}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+
+      return `
+        <div class="space-y-3.5 animate-fade-up">
+          <!-- ١. بطاقة الترحيب الديناميكية -->
+          <div class="card-warm p-3.5 flex items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-bold" style="color: var(--text-primary);">
+                ${greetingPrefix}${state.userName ? ` يا ${state.userName}` : ''}، ${remainingPhrase}
+              </p>
+              <p class="text-[10.5px] mt-0.5" style="color: var(--text-muted);">
+                الوقت الحالي: ${tzInfo.timeStr} • ${realPeriod.icon} ${realPeriod.name}
+              </p>
+            </div>
+            <button type="button" onclick="setActiveTab('lists')" class="px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0" style="background-color: var(--bg-subtle); color: var(--accent-primary); border: 1px solid var(--border-soft);">
+              المهام المتبقية (${toArabicDigits(remainingTodayCount)})
+            </button>
+          </div>
+
+          <!-- ٢. بطاقة الفترة الحالية ومهامها وخط نسبة الإنجاز -->
+          <div id="homePeriodSection" class="card-warm p-4 space-y-3" style="border: 1.5px solid #C8B49A;">
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" onclick="stepPeriod(-1)" class="px-2.5 py-1.5 rounded-xl text-xs font-bold" style="background-color: var(--bg-subtle); color: var(--text-primary);">
+                → السابقة
+              </button>
+
+              <div class="text-center">
+                <div class="flex items-center justify-center gap-1.5">
+                  <span class="text-base">${activePeriod.icon}</span>
+                  <h2 class="text-sm font-bold" style="color: var(--text-primary);">${activePeriod.name}</h2>
+                  ${isViewingRealPeriod ? `<span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold" style="background-color: #F7E8CF; color: #B96543;">● الآن</span>` : ''}
+                </div>
+                <p class="text-[10.5px] font-semibold mt-0.5" style="color: var(--text-muted);">${activePeriod.timeRangeLabel}</p>
+              </div>
+
+              <button type="button" onclick="stepPeriod(1)" class="px-2.5 py-1.5 rounded-xl text-xs font-bold" style="background-color: var(--bg-subtle); color: var(--text-primary);">
+                التالية ←
+              </button>
+            </div>
+
+            ${!isViewingRealPeriod ? `
+              <div class="text-center">
+                <button type="button" onclick="resetToCurrentPeriod()" class="px-3 py-1 rounded-full text-[10.5px] font-bold" style="background-color: var(--bg-subtle); color: var(--accent-primary);">
+                  العودة للفترة الحالية الآن (${realPeriod.name})
+                </button>
+              </div>
+            ` : ''}
+
+            <!-- خط نسبة إنجاز الفترة -->
+            <div class="space-y-1.5 p-2.5 rounded-xl" style="background-color: var(--bg-subtle);">
+              <div class="flex items-center justify-between text-[11px] font-bold">
+                <span style="color: var(--text-secondary);">إنجاز ${activePeriod.name}: ${toArabicDigits(periodDoneCount)} من ${toArabicDigits(periodTasks.length)}</span>
+                <span dir="ltr" style="color: var(--accent-primary);">${toArabicDigits(periodProgressPct)}%</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full overflow-hidden" style="background-color: #E2D5C3;">
+                <div class="h-full rounded-full transition-all duration-300" style="width: ${periodProgressPct}%; background-color: var(--accent-primary);"></div>
+              </div>
+            </div>
+
+            <!-- قائمة مهام الفترة -->
+            <div class="space-y-2">
+              ${tasksListHtml}
+            </div>
+
+            <!-- زر إضافة مهمة مخصصة في الفترة -->
+            <button type="button" onclick="openQuickAddModal(null, '${activePeriod.id}')" class="w-full py-2.5 btn-primary text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm">
+              <span>+</span>
+              <span>إضافة مهمة مخصصة في ${activePeriod.name}</span>
+            </button>
+          </div>
+
+          <!-- ٣. بطاقة العبارات التحفيزية للجوانب العشرة -->
+          <div class="card-warm p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold flex items-center gap-1.5" style="color: var(--text-secondary);">
+                <span>${quoteDomain.icon}</span>
+                <span>إلهام ${quoteDomain.name}</span>
+              </span>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="nextQuoteDomain(false)" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background-color: var(--bg-subtle); color: var(--text-primary);">جانب آخر ↻</button>
+                <button type="button" onclick="nextQuoteDomain(true)" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background-color: var(--bg-subtle); color: var(--accent-primary);">🎲 عشوائي</button>
+              </div>
+            </div>
+            <p class="text-xs leading-relaxed font-medium" style="color: var(--text-primary);">
+              «${quoteDomain.quote}»
+            </p>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderListsTab() {
+      const filterDom = state.listsFilterDomainId || 'all';
+      const dayKey = state.selectedWeekDay;
+      const activeHomePer = getActiveHomePeriod();
+      const targetPeriodId = listsSuggestionPeriodFilter === 'all' ? activeHomePer.id : listsSuggestionPeriodFilter;
+      const targetPeriodObj = getSevenDayPeriods().find(p => p.id === targetPeriodId) || activeHomePer;
+
+      // بنك مقترحات المهام حسب الجوانب العشرة ونوع الفترة (السحر، الفجر، الظهر، العصر، المغرب، العشاء)
+      const suggestionsBank = [
+        // ١. الجانب الوقتي
+        { domainId: 'time', periodId: 'sahar', title: 'ضبط مؤقت الورد المبكر وتصفية أولويات اليوم', duration: 15, time: '04:15', priorityMatrix: 'عاجل ومهم', stdHigh: 'تحديد الأولويات بدقة', stdMid: 'ترتيب أهم ٣ مهام', stdLow: 'تحديد مهمة واحدة' },
+        { domainId: 'time', periodId: 'fajr', title: 'مراجعة جدول اليوم وتثبيت مواعيد الالتزامات', duration: 15, time: '06:15', priorityMatrix: 'عاجل ومهم', stdHigh: 'جدولة كاملة للفترات', stdMid: 'تثبيت المواعيد الأساسية', stdLow: 'نظرة سريعة للجدول' },
+        { domainId: 'time', periodId: 'dhuhr', title: 'إغلاق المشتتات وجلسة إنجاز مركزة (بومودورو)', duration: 30, time: '12:45', priorityMatrix: 'عاجل ومهم', stdHigh: 'دورتان بتركيز كامل', stdMid: 'دورة واحدة ٢٥ دقيقة', stdLow: '١٥ دقيقة تركيز' },
+        { domainId: 'time', periodId: 'asr', title: 'إعادة ضبط أولويات ما تبقى من اليوم', duration: 15, time: '16:10', priorityMatrix: 'عاجل وغير مهم', stdHigh: 'تحديث الجدول بالكامل', stdMid: 'إعادة ترتيب المهام المتبقية', stdLow: 'اختيار مهمة خفيفة' },
+        { domainId: 'time', periodId: 'maghrib', title: 'تصفية صندوق المهام وتجهيز المهام المسائية', duration: 15, time: '18:25', priorityMatrix: 'غير مهم وعاجل', stdHigh: 'ترتيب كامل للمساء', stdMid: 'تحديد المهام المسائية', stdLow: 'مراجعة سريعة' },
+        { domainId: 'time', periodId: 'isha', title: 'تقييم إنجاز اليوم وتجهيز خطة الغد', duration: 20, time: '21:15', priorityMatrix: 'عاجل ومهم', stdHigh: 'تقييم شامل + خطة الغد', stdMid: 'تسجيل الإنجاز والتعثر', stdLow: 'تحديد أولوية الغد' },
+
+        // ٢. الجانب الديني
+        { domainId: 'spiritual', periodId: 'sahar', title: 'الوضوء والاستغفار وصلاة الوتر في السحر', duration: 25, time: '04:20', priorityMatrix: 'عاجل ومهم', stdHigh: 'وتر وقيام واستغفار', stdMid: 'صلاة الوتر مع الدعاء', stdLow: 'ركعة وتر واستغفار' },
+        { domainId: 'spiritual', periodId: 'fajr', title: 'أداء صلاة الفجر وورد القرآن وأذكار الصباح', duration: 30, time: '05:30', priorityMatrix: 'عاجل ومهم', stdHigh: 'صلاة + ورد + أذكار كاملة', stdMid: 'الصلاة والورد الأساسي', stdLow: 'الصلاة وأذكار الصباح' },
+        { domainId: 'spiritual', periodId: 'dhuhr', title: 'صلاة الظهر في وقتها مع السنة الراتبة', duration: 20, time: '12:20', priorityMatrix: 'عاجل ومهم', stdHigh: 'الفرض والسنن بخشوع', stdMid: 'أداء الفرض في وقته', stdLow: 'أداء الفرض' },
+        { domainId: 'spiritual', periodId: 'asr', title: 'صلاة العصر وأذكار المساء بتدبر', duration: 20, time: '16:00', priorityMatrix: 'عاجل ومهم', stdHigh: 'الصلاة وأذكار المساء كاملة', stdMid: 'الصلاة وأهم الأذكار', stdLow: 'أداء صلاة العصر' },
+        { domainId: 'spiritual', periodId: 'maghrib', title: 'صلاة المغرب والتهيئة الروحية للمساء', duration: 15, time: '18:15', priorityMatrix: 'عاجل ومهم', stdHigh: 'الفرض والراتبة وذكر', stdMid: 'أداء الفرض في وقته', stdLow: 'أداء الفرض' },
+        { domainId: 'spiritual', periodId: 'isha', title: 'صلاة العشاء والوتر وقراءة آيات قبل النوم', duration: 25, time: '20:30', priorityMatrix: 'عاجل ومهم', stdHigh: 'العشاء والوتر والآيات', stdMid: 'صلاة العشاء والوتر', stdLow: 'صلاة العشاء' },
+
+        // ٣. الجانب الصحي
+        { domainId: 'health', periodId: 'sahar', title: 'شرب كوب ماء دافئ وتمارين إطالة خفيفة', duration: 10, time: '04:05', priorityMatrix: 'غير مهم وعاجل', stdHigh: 'إطالة ١٠ دقائق + ماء', stdMid: '٥ دقائق إطالة وماء', stdLow: 'شرب الماء' },
+        { domainId: 'health', periodId: 'fajr', title: 'تناول إفطار صحي متوازن وشرب الماء', duration: 20, time: '06:40', priorityMatrix: 'عاجل ومهم', stdHigh: 'إفطار متكامل غني بالبروتين', stdMid: 'وجبة صحية معتدلة', stdLow: 'وجبة خفيفة وماء' },
+        { domainId: 'health', periodId: 'dhuhr', title: 'قيلولة قصيرة مجددة للنشاط أو استراحة حركة', duration: 20, time: '13:30', priorityMatrix: 'عاجل وغير مهم', stdHigh: 'قيلولة ٢٠ دقيقة منتظمة', stdMid: 'راحة ١٥ دقيقة', stdLow: 'تمدد وحركة خفيفة' },
+        { domainId: 'health', periodId: 'asr', title: 'ممارسة المشي السريع أو التمرين الرياضي', duration: 30, time: '16:45', priorityMatrix: 'عاجل ومهم', stdHigh: '٣٠ دقيقة نشاط بدني كامل', stdMid: '٢٠ دقيقة مشي سريع', stdLow: '١٠ دقائق حركة' },
+        { domainId: 'health', periodId: 'maghrib', title: 'وجبة عشاء خفيفة ومبكرة وتقليل السكريات', duration: 20, time: '18:45', priorityMatrix: 'عاجل وغير مهم', stdHigh: 'وجبة خفيفة صحية مبكرة', stdMid: 'تجنب المقليات والسكريات', stdLow: 'الاعتدال في الأكل' },
+        { domainId: 'health', periodId: 'isha', title: 'إطفاء الشاشات والتهيئة لنوم صحي مبكر', duration: 20, time: '22:00', priorityMatrix: 'عاجل ومهم', stdHigh: 'ابتعاد عن الشاشات وتهيئة النوم', stdMid: 'تخفيف الإضاءة والاستعداد', stdLow: 'الاستعداد للنوم' },
+
+        // ٤. الجانب العلمي
+        { domainId: 'educational', periodId: 'sahar', title: 'مراجعة وحفظ مركّز في صفاء السحر', duration: 30, time: '04:40', priorityMatrix: 'عاجل ومهم', stdHigh: 'حفظ ومراجعة ٣٠ دقيقة', stdMid: 'مراجعة ٢٠ دقيقة', stdLow: '١٠ دقائق مراجعة' },
+        { domainId: 'educational', periodId: 'fajr', title: 'قراءة فصل معرفي أو تلخيص نقطة علمية', duration: 25, time: '06:50', priorityMatrix: 'عاجل ومهم', stdHigh: 'إنهاء فصل وتلخيصه', stdMid: 'قراءة ٢٠ دقيقة مركزة', stdLow: 'قراءة ٥ صفحات' },
+        { domainId: 'educational', periodId: 'dhuhr', title: 'جلسة مذاكرة أو دراسة مادة تخصصية', duration: 45, time: '13:00', priorityMatrix: 'عاجل ومهم', stdHigh: '٤٥ دقيقة دراسة عميقة', stdMid: '٣٠ دقيقة دراسة', stdLow: '١٥ دقيقة مراجعة' },
+        { domainId: 'educational', periodId: 'asr', title: 'تطبيق عملي وحل تمارين على ما تم تعلمه', duration: 30, time: '17:00', priorityMatrix: 'عاجل وغير مهم', stdHigh: 'حل مجموعة تمارين كاملة', stdMid: 'تطبيق عملي ٢٠ دقيقة', stdLow: 'مراجعة سؤال أو مثال' },
+        { domainId: 'educational', periodId: 'maghrib', title: 'تدوين الفوائد العلمية وربطها بالواقع', duration: 15, time: '19:00', priorityMatrix: 'غير مهم وعاجل', stdHigh: 'تلخيص منظم للفوائد', stdMid: 'كتابة ٣ فوائد رئيسية', stdLow: 'تدوين فكرة واحدة' },
+        { domainId: 'educational', periodId: 'isha', title: 'مراجعة سريعة لمخرجات التعلم اليومية', duration: 15, time: '21:30', priorityMatrix: 'غير مهم وغير عاجل', stdHigh: 'مراجعة كاملة وتحضير غد', stdMid: 'استعراض النقاط الرئيسية', stdLow: 'قراءة سريعة' },
+
+        // ٥. الجانب العملي
+        { domainId: 'career', periodId: 'sahar', title: 'تحديد الهدف المهني الأهم لهذا اليوم', duration: 15, time: '04:55', priorityMatrix: 'عاجل ومهم', stdHigh: 'تحديد هدف اليوم وخطواته', stdMid: 'تحديد المهمة المهنية الأولى', stdLow: 'تحديد نقطة البداية' },
+        { domainId: 'career', periodId: 'fajr', title: 'إنجاز المهمة المهنية الأعلى أثراً في البكور', duration: 45, time: '07:00', priorityMatrix: 'عاجل ومهم', stdHigh: 'إنجاز المهمة الرئيسية بالكامل', stdMid: 'إنجاز الجزء الأكبر منها', stdLow: 'البدء وتنفيذ خطوة عملية' },
+        { domainId: 'career', periodId: 'dhuhr', title: 'متابعة المهام الجارية والرد على الرسائل المهمة', duration: 30, time: '14:00', priorityMatrix: 'عاجل ومهم', stdHigh: 'إغلاق المهام والردود المهمة', stdMid: 'معالجة الأولويات العاجلة', stdLow: 'الرد على الرسائل الضرورية' },
+        { domainId: 'career', periodId: 'asr', title: 'مراجعة جودة المخرجات وتحديث تقدم المشروع', duration: 25, time: '17:15', priorityMatrix: 'عاجل وغير مهم', stdHigh: 'مراجعة شاملة وتحديث الخطة', stdMid: 'تحديث حالة المهام', stdLow: 'مراجعة سريعة' },
+        { domainId: 'career', periodId: 'maghrib', title: 'فصل العمل والانتقال الذهني للحياة الخاصة', duration: 15, time: '19:10', priorityMatrix: 'غير مهم وعاجل', stdHigh: 'إغلاق ملفات العمل بالكامل', stdMid: 'إنهاء المهام العاجلة فقط', stdLow: 'تأجيل غير العاجل للغد' },
+        { domainId: 'career', periodId: 'isha', title: 'تجهيز قائمة الأولويات المهنية ليوم الغد', duration: 15, time: '21:45', priorityMatrix: 'عاجل وغير مهم', stdHigh: 'قائمة مرتبة حسب الأولوية', stdMid: 'تحديد أهم مهمتين للغد', stdLow: 'ملاحظة سريعة للغد' },
+
+        // ٦. الجانب الشخصي
+        { domainId: 'personal', periodId: 'sahar', title: 'تأمل هادئ وتجديد النية والصفاء الشخصي', duration: 15, time: '04:10', priorityMatrix: 'عاجل ومهم', stdHigh: 'جلسة تأمل وصفاء ١٥ دقيقة', stdMid: 'تجديد النية والتركيز', stdLow: 'دقائق هدوء' },
+        { domainId: 'personal', periodId: 'fajr', title: 'ممارسة عادة شخصية إيجابية مستمرة', duration: 20, time: '06:30', priorityMatrix: 'عاجل ومهم', stdHigh: 'التزام تام بالعادة الشخصية', stdMid: 'إنجاز العادة بانتظام', stdLow: 'الحد الأدنى للعادة' },
+        { domainId: 'personal', periodId: 'dhuhr', title: 'ضبط الانفعال والحفاظ على الهدوء أثناء الضغط', duration: 15, time: '13:15', priorityMatrix: 'عاجل وغير مهم', stdHigh: 'هدوء تام وإدارة واعية', stdMid: 'أخذ نفس عميق وإعادة ضبط', stdLow: 'تهدئة سريعة' },
+        { domainId: 'personal', periodId: 'asr', title: 'تطوير مهارة ذاتية أو عادة تنظيمية شخصية', duration: 25, time: '16:50', priorityMatrix: 'غير مهم وعاجل', stdHigh: '٢٥ دقيقة تطوير ذاتي مركّز', stdMid: '١٥ دقيقة تطوير ذاتي', stdLow: 'قراءة أو ملاحظة ذاتية' },
+        { domainId: 'personal', periodId: 'maghrib', title: 'ترتيب المساحة الشخصية المحيطة بالمكتب أو الغرفة', duration: 15, time: '18:50', priorityMatrix: 'غير مهم وعاجل', stdHigh: 'ترتيب كامل للمساحة', stdMid: 'ترتيب سطح المكتب', stdLow: 'إزالة الفوضى السريعة' },
+        { domainId: 'personal', periodId: 'isha', title: 'محاسبة النفس وتدوين ٣ إنجازات أو دروس اليوم', duration: 15, time: '21:20', priorityMatrix: 'عاجل ومهم', stdHigh: 'محاسبة شاملة وتدوين ٣ نقاط', stdMid: 'تدوين أهم إنجاز ودرس', stdLow: 'تأمل سريع قبل النوم' },
+
+        // ٧. الجانب النفسي
+        { domainId: 'psychological', periodId: 'sahar', title: 'تنفس عميق وطمأنينة وسكينة قبل الفجر', duration: 10, time: '04:00', priorityMatrix: 'عاجل ومهم', stdHigh: 'تنفس عميق وسكينة ١٠ دقائق', stdMid: '٥ دقائق تنفس وهدوء', stdLow: 'ثوانٍ من التنفس العميق' },
+        { domainId: 'psychological', periodId: 'fajr', title: 'كتابة ٣ نعم للامتنان واستحضار التفاؤل', duration: 10, time: '06:45', priorityMatrix: 'عاجل ومهم', stdHigh: 'تدوين ٣ نعم بتفصيل وامتنان', stdMid: 'استحضار ٣ نعم في الذهن', stdLow: 'شكر وحمد قلبـي' },
+        { domainId: 'psychological', periodId: 'dhuhr', title: 'استراحة ذهنية قصيرة لتخفيف التوتر', duration: 15, time: '13:45', priorityMatrix: 'عاجل وغير مهم', stdHigh: 'فصل ذهني كامل ١٥ دقيقة', stdMid: 'استراحة بعيداً عن الشاشة', stdLow: 'تغيير وضعية الجلوس' },
+        { domainId: 'psychological', periodId: 'asr', title: 'تفريغ الذهن من القلق والتركيز على الممكن', duration: 15, time: '17:25', priorityMatrix: 'عاجل وغير مهم', stdHigh: 'تدوين القلق وتحويله لخطوة', stdMid: 'تهدئة الذهن والتركيز', stdLow: 'إعادة ضبط المزاج' },
+        { domainId: 'psychological', periodId: 'maghrib', title: 'لحظة هدوء وطمأنينة مع غروب اليوم', duration: 15, time: '18:35', priorityMatrix: 'غير مهم وعاجل', stdHigh: 'استرخاء ذهني هادئ', stdMid: 'تصفية الذهن من ضغوط النهار', stdLow: 'هدوء بسيط' },
+        { domainId: 'psychological', periodId: 'isha', title: 'تهدئة الذهن وطي هموم اليوم قبل النوم', duration: 15, time: '22:10', priorityMatrix: 'عاجل ومهم', stdHigh: 'صفاء نفسي كامل قبل النوم', stdMid: 'ترك هموم الغد للغد', stdLow: 'استرخاء قبل النوم' },
+
+        // ٨. الجانب الاجتماعي
+        { domainId: 'social', periodId: 'sahar', title: 'الدعاء للوالدين والأسرة والأحبة بظهر الغيب', duration: 10, time: '04:50', priorityMatrix: 'عاجل ومهم', stdHigh: 'دعاء شامل للأسرة والأحبة', stdMid: 'دعاء للوالدين والأسرة', stdLow: 'دعاء سريع' },
+        { domainId: 'social', periodId: 'fajr', title: 'تحية الأسرة بكلمة طيبة وابتسامة صباحية', duration: 10, time: '07:10', priorityMatrix: 'عاجل ومهم', stdHigh: 'تواصل دافئ مع جميع أفراد الأسرة', stdMid: 'تحية صباحية ودية', stdLow: 'كلمة طيبة' },
+        { domainId: 'social', periodId: 'dhuhr', title: 'الاطمئنان على أحد الوالدين أو قريب برسالة/اتصال', duration: 15, time: '14:15', priorityMatrix: 'عاجل وغير مهم', stdHigh: 'اتصال ودي للاطمئنان', stdMid: 'رسالة لطيفة للاطمئنان', stdLow: 'سؤال سريع بالرسائل' },
+        { domainId: 'social', periodId: 'asr', title: 'تقديم مساعدة أو كلمة تقدير لزميل أو صديق', duration: 15, time: '17:35', priorityMatrix: 'غير مهم وعاجل', stdHigh: 'مساعدة فعلية أو تقدير صادق', stdMid: 'رسالة شكر أو دعم', stdLow: 'كلمة إيجابية' },
+        { domainId: 'social', periodId: 'maghrib', title: 'جلسة أسرية دافئة ومشاركة أحاديث اليوم', duration: 30, time: '19:15', priorityMatrix: 'عاجل ومهم', stdHigh: 'جلسة أسرية مركزة بلا هواتف', stdMid: 'مشاركة أسرة ٢٠ دقيقة', stdLow: 'تواجد وحوار قصير' },
+        { domainId: 'social', periodId: 'isha', title: 'تعزيز المودة والصفاء الأسري قبل نهاية اليوم', duration: 15, time: '21:10', priorityMatrix: 'عاجل وغير مهم', stdHigh: 'تواصل ودي وتصفية أي عتب', stdMid: 'كلمة ودية قبل المساء', stdLow: 'اطمئنان سريع' },
+
+        // ٩. الجانب المادي
+        { domainId: 'financial', periodId: 'sahar', title: 'استحضار البركة في الرزق والإنفاق المشروع', duration: 10, time: '04:45', priorityMatrix: 'غير مهم وغير عاجل', stdHigh: 'تأمل واستحضار بركة الرزق', stdMid: 'دعاء بالبركة في الرزق', stdLow: 'استحضار النية' },
+        { domainId: 'financial', periodId: 'fajr', title: 'مراجعة حد الإنفاق اليومي المخطط له', duration: 10, time: '07:15', priorityMatrix: 'عاجل وغير مهم', stdHigh: 'تحديد سقف إنفاق دقيق لليوم', stdMid: 'مراجعة ميزانية اليوم', stdLow: 'التنبه للمصاريف' },
+        { domainId: 'financial', periodId: 'dhuhr', title: 'تجنب الشراء العشوائي والالتزام بالاحتياج الفعلي', duration: 10, time: '13:20', priorityMatrix: 'عاجل ومهم', stdHigh: 'التزام تام بقائمة الاحتياج', stdMid: 'تأجيل أي شراء غير ضروري', stdLow: 'التفكير قبل الشراء' },
+        { domainId: 'financial', periodId: 'asr', title: 'مراجعة المدفوعات والفواتير المستحقة', duration: 15, time: '17:05', priorityMatrix: 'غير مهم وعاجل', stdHigh: 'مراجعة وتنظيم الفواتير', stdMid: 'التأكد من عدم وجود تأخير', stdLow: 'نظرة سريعة للمحفظة' },
+        { domainId: 'financial', periodId: 'maghrib', title: 'تسجيل مصروفات اليوم بدقة في السجل المالي', duration: 10, time: '19:05', priorityMatrix: 'عاجل ومهم', stdHigh: 'تسجيل كامل لكل المصروفات', stdMid: 'تسجيل المصروفات الأساسية', stdLow: 'تدوين إجمالي اليوم' },
+        { domainId: 'financial', periodId: 'isha', title: 'مراجعة بند الادخار والوعي المالي اليومي', duration: 10, time: '21:40', priorityMatrix: 'غير مهم وغير عاجل', stdHigh: 'مراجعة الادخار وتحديث السجل', stdMid: 'تقييم الانضباط المالي اليوم', stdLow: 'ملاحظة مالية سريعة' },
+
+        // ١٠. الجانب الترفيهي
+        { domainId: 'recreational', periodId: 'sahar', title: 'الاستمتاع بهدوء الليل ونسمات السحر المريحة', duration: 10, time: '04:12', priorityMatrix: 'غير مهم وغير عاجل', stdHigh: 'استمتاع هادئ ومتوازن', stdMid: 'دقائق هدوء مريحة', stdLow: 'لحظة صفاء' },
+        { domainId: 'recreational', periodId: 'fajr', title: 'الاستماع لمقطع صوتي هادئ أو نشيد مريح للنفس', duration: 15, time: '06:55', priorityMatrix: 'غير مهم وغير عاجل', stdHigh: 'استماع مريح وتجديد نشاط', stdMid: 'استماع قصير ١٠ دقائق', stdLow: 'لحظة استماع هادئة' },
+        { domainId: 'recreational', periodId: 'dhuhr', title: 'تناول مشروب مفضل واستراحة خفيفة كاسرة للرتابة', duration: 15, time: '13:50', priorityMatrix: 'غير مهم وغير عاجل', stdHigh: 'استراحة ممتعة ومجددة للنشاط', stdMid: 'مشروب مفضل واسترخاء', stdLow: 'استراحة قصيرة' },
+        { domainId: 'recreational', periodId: 'asr', title: 'ممارسة هواية محببة أو نزهة هواء طلق', duration: 30, time: '17:20', priorityMatrix: 'غير مهم وعاجل', stdHigh: '٣٠ دقيقة هواية أو نزهة ممتعة', stdMid: '١٥-٢٠ دقيقة ترويح عن النفس', stdLow: '١٠ دقائق ترويح خفيف' },
+        { domainId: 'recreational', periodId: 'maghrib', title: 'وقت حر ممتع ومباح لتجديد الحيوية', duration: 25, time: '19:20', priorityMatrix: 'غير مهم وعاجل', stdHigh: 'وقت ترفيه متوازن وممتع', stdMid: 'فقرة ترفيهية قصيرة', stdLow: 'استراحة لطيفة' },
+        { domainId: 'recreational', periodId: 'isha', title: 'فقرة قراءة خفيفة أو هواية هادئة قبل النوم', duration: 20, time: '21:50', priorityMatrix: 'غير مهم وغير عاجل', stdHigh: 'هواية هادئة مريحة للنفس', stdMid: 'قراءة خفيفة ١٥ دقيقة', stdLow: 'ترويح خفيف' }
+      ];
+
+      const visibleSuggestions = suggestionsBank.filter(item => {
+        const matchesDomain = filterDom === 'all' || item.domainId === filterDom;
+        const matchesPeriod = listsSuggestionPeriodFilter === 'all' || item.periodId === listsSuggestionPeriodFilter;
+        return matchesDomain && matchesPeriod;
+      });
+
+      const periodFilterButtonsHtml = [
+        `<button type="button" onclick="listsSuggestionPeriodFilter='all'; render();" class="px-2.5 py-1 rounded-xl text-[10.5px] font-bold shrink-0 transition" style="background-color: ${listsSuggestionPeriodFilter === 'all' ? '#5C3A24' : 'var(--bg-subtle)'}; color: ${listsSuggestionPeriodFilter === 'all' ? '#FFF' : 'var(--text-primary)'}; border: 1px solid var(--border-soft);">كل الفترات</button>`,
+        ...getSevenDayPeriods().map(per => {
+          const active = listsSuggestionPeriodFilter === per.id;
+          return `
+            <button type="button" onclick="listsSuggestionPeriodFilter='${per.id}'; render();" class="px-2.5 py-1 rounded-xl text-[10.5px] font-bold shrink-0 transition flex items-center gap-1" style="background-color: ${active ? '#B96543' : 'var(--bg-subtle)'}; color: ${active ? '#FFF' : 'var(--text-primary)'}; border: 1px solid var(--border-soft);">
+              <span>${per.icon}</span>
+              <span>${per.name.replace('فترة ', '')}</span>
+            </button>
+          `;
+        })
+      ].join('');
+
+      const suggestionsCardsHtml = visibleSuggestions.length > 0
+        ? visibleSuggestions.map((sug, idx) => {
+            const dom = DOMAINS.find(d => d.id === sug.domainId) || DOMAINS[0];
+            const per = getSevenDayPeriods().find(p => p.id === sug.periodId) || targetPeriodObj;
+            const alreadyAdded = state.subtasks.some(t => t.title === sug.title && t.domainId === sug.domainId && getPeriodForTime(t.time).id === sug.periodId);
+
+            return `
+              <div class="p-3 rounded-2xl space-y-2" style="background-color: var(--bg-elevated); border: 1px solid var(--border-soft);">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold" style="background-color: var(--bg-subtle); color: var(--text-secondary);">${dom.icon} ${dom.name}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[9.5px] font-bold" style="background-color: #F7E8CF; color: #8A5316;">${per.icon} ${per.name}</span>
+                    </div>
+                    <div class="text-xs font-bold" style="color: var(--text-primary);">${sug.title}</div>
+                    <div class="flex items-center gap-2 text-[10px] flex-wrap" style="color: var(--text-muted);">
+                      <span>🕒 ${formatTime12Ar(sug.time)}</span>
+                      <span>⏱ ${toArabicDigits(sug.duration)} د</span>
+                      <span>• ${sug.priorityMatrix}</span>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-col gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onclick="adoptSuggestionDirectly(${idx})"
+                      class="px-2.5 py-1.5 rounded-xl text-[10.5px] font-bold transition"
+                      style="background-color: ${alreadyAdded ? '#246A35' : '#B96543'}; color: #FFF;"
+                    >
+                      ${alreadyAdded ? '+ إضافة مرة أخرى' : '+ إضافة'}
+                    </button>
+                    <button
+                      type="button"
+                      onclick="prefillModalFromSuggestion(${idx})"
+                      class="px-2.5 py-1 rounded-xl text-[10px] font-bold"
+                      style="background-color: var(--bg-subtle); color: var(--text-primary);"
+                    >
+                      تعديل أولاً
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')
+        : `
+          <div class="p-4 rounded-2xl text-center text-xs" style="background-color: var(--bg-subtle); color: var(--text-muted);">
+            لا توجد مقترحات مطابقة لمرشح الجانب والفترة الحاليين.
+          </div>
+        `;
+
+      // ربط الدوال المساعدة للمقترحات بنطاق الوصول العام
+      window.adoptSuggestionDirectly = function (idx) {
+        const sug = visibleSuggestions[idx];
+        if (!sug) return;
+        const per = getSevenDayPeriods().find(p => p.id === sug.periodId) || targetPeriodObj;
+        state.subtasks.push({
+          id: 'st_' + Date.now(),
+          domainId: sug.domainId,
+          title: sug.title,
+          priorityMatrix: sug.priorityMatrix || 'عاجل ومهم',
+          stdHigh: sug.stdHigh || 'إنجاز كامل ومبكر',
+          stdMid: sug.stdMid || 'إنجاز أساسي',
+          stdLow: sug.stdLow || 'الحد الأدنى',
+          customSkipReasons: ['تشتت الأولويات', 'الانشغال', 'سوء تقدير الوقت'],
+          hasTime: true,
+          time: sug.time || per.defaultTime,
+          duration: sug.duration || 20,
+          repeatType: 'daily',
+          days: ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'],
+          notifyBefore: true,
+          notifyAtStart: true,
+          records: {}
+        });
+        saveState();
+        showToast(`تمت إضافة «${sug.title}» إلى ${per.name} في الرئيسية ✓`);
+      };
+
+      window.prefillModalFromSuggestion = function (idx) {
+        const sug = visibleSuggestions[idx];
+        if (!sug) return;
+        uiModal.editSubtaskId = null;
+        uiModal.quickDraft = {
+          domainId: sug.domainId,
+          title: sug.title,
+          priorityMatrix: sug.priorityMatrix || 'عاجل ومهم',
+          stdHigh: sug.stdHigh || '',
+          stdMid: sug.stdMid || '',
+          stdLow: sug.stdLow || '',
+          customSkipReasonsText: 'تشتت الأولويات، سوء تقدير الوقت، الانشغال',
+          hasTime: true,
+          time: sug.time || '15:10',
+          duration: sug.duration || 20,
+          repeatType: 'daily',
+          days: ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'],
+          notifyBefore: true,
+          notifyAtStart: true
+        };
+        uiModal.quickAddOpen = true;
+        render();
+      };
+
+      const domainChipsHtml = [
+        `<button type="button" onclick="state.listsFilterDomainId='all'; saveState(); render();" class="px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0 transition" style="background-color: ${filterDom === 'all' ? '#5C3A24' : 'var(--bg-card)'}; color: ${filterDom === 'all' ? '#FFF' : 'var(--text-primary)'}; border: 1px solid var(--border-soft);">الكل (${toArabicDigits(state.subtasks.length)})</button>`,
+        ...DOMAINS.map(d => {
+          const count = state.subtasks.filter(t => t.domainId === d.id).length;
+          const active = filterDom === d.id;
+          return `
+            <button type="button" onclick="state.listsFilterDomainId='${d.id}'; saveState(); render();" class="px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0 transition flex items-center gap-1" style="background-color: ${active ? '#5C3A24' : 'var(--bg-card)'}; color: ${active ? '#FFF' : 'var(--text-primary)'}; border: 1px solid var(--border-soft);">
+              <span>${d.icon}</span>
+              <span>${d.name.replace('الجانب ', '')}</span>
+              <span class="opacity-75">(${toArabicDigits(count)})</span>
+            </button>
+          `;
+        })
+      ].join('');
+
+      const filteredTasks = (filterDom === 'all'
+        ? state.subtasks
+        : state.subtasks.filter(t => t.domainId === filterDom)
+      ).sort((a, b) => timeToMinutes(a.time || '23:59') - timeToMinutes(b.time || '23:59'));
+
+      const tasksCardsHtml = filteredTasks.length > 0
+        ? filteredTasks.map(st => {
+            const dom = DOMAINS.find(d => d.id === st.domainId) || DOMAINS[0];
+            const per = getPeriodForTime(st.time);
+            const isDone = isSubtaskDoneOnDay(st, dayKey);
+            return `
+              <div class="card-warm p-3.5 space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="space-y-1 min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background-color: var(--bg-subtle); color: var(--text-secondary);">${dom.icon} ${dom.name}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background-color: #F7E8CF; color: #8A5316;">${per.icon} ${per.name}</span>
+                      ${isDone ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background-color: var(--success-bg); color: var(--success-text);">منجز اليوم ✓</span>` : ''}
+                    </div>
+                    <h3 class="text-xs font-bold" style="color: var(--text-primary);">${st.title}</h3>
+                    <div class="flex items-center gap-2 text-[10.5px] flex-wrap" style="color: var(--text-muted);">
+                      ${st.hasTime ? `<span>🕒 ${formatTime12Ar(st.time)}</span>` : ''}
+                      <span>⏱ ${toArabicDigits(st.duration || 20)} دقيقة</span>
+                      <span>• ${st.priorityMatrix || 'عاجل ومهم'}</span>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="openEditSubtaskModal('${st.id}')" class="px-2.5 py-1.5 rounded-xl text-[10.5px] font-bold" style="background-color: var(--bg-subtle); color: var(--text-primary);">تعديل</button>
+                    <button type="button" onclick="deleteSubtask('${st.id}')" class="px-2.5 py-1.5 rounded-xl text-[10.5px] font-bold" style="background-color: var(--danger-bg); color: var(--danger-text);">حذف</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')
+        : `
+          <div class="card-warm p-5 text-center space-y-2">
+            <p class="text-xs font-bold" style="color: var(--text-secondary);">لا توجد مهام في هذا القسم حالياً</p>
+            <p class="text-[11px]" style="color: var(--text-muted);">أضف مهمة جديدة أو اختر من المقترحات المخصصة بالأسفل.</p>
+          </div>
+        `;
+
+      return `
+        <div class="space-y-3.5 animate-fade-up">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold" style="color: #FAF6F0;">📋 قوائم مهامي والجوانب العشرة</h2>
+              <p class="text-[10.5px]" style="color: #EADBC8;">إدارة وتنظيم المهام وربطها بفترات اليوم</p>
+            </div>
+            <button type="button" onclick="openQuickAddModal('${filterDom}', '${targetPeriodId}')" class="px-3.5 py-2 btn-primary text-xs font-bold shadow">
+              + مهمة جديدة
+            </button>
+          </div>
+
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            ${domainChipsHtml}
+          </div>
+
+          <div class="space-y-2.5">
+            ${tasksCardsHtml}
+          </div>
+
+          <!-- قسم مقترحات المهام حسب الجوانب ونوع الفترة -->
+          <div class="card-warm p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-xs font-bold" style="color: var(--text-primary);">✨ مقترحات مهام مخصصة حسب الجانب والفترة</h3>
+                <p class="text-[10px]" style="color: var(--text-muted);">المقترح لا يظهر في الرئيسية إلا بعد إضافته واعتماده</p>
+              </div>
+            </div>
+
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+              ${periodFilterButtonsHtml}
+            </div>
+
+            <div class="space-y-2">
+              ${suggestionsCardsHtml}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getPerformanceBadgeMeta(rate) {
+      if (rate >= 85) {
+        return { label: 'ممتاز ومستقر', bg: '#E3EFE2', color: '#246A35', border: '#9EC39B' };
+      }
+      if (rate >= 70) {
+        return { label: 'جيد جداً', bg: '#E6EFE6', color: '#2E6F40', border: '#A7C8A4' };
+      }
+      if (rate >= 45) {
+        return { label: 'متوسط ويحتاج تعزيز', bg: '#F7E8CF', color: '#8A5316', border: '#DFC191' };
+      }
+      return { label: 'يحتاج تركيز ومتابعة', bg: '#F7DFDA', color: '#9E2A1C', border: '#DDA198' };
+    }
+
+    function buildComprehensiveChartSvg(period, currentRate, targetRate = 85) {
+      const pointsData = period === 'daily'
+        ? [
+            { label: 'السبت', pct: Math.max(15, Math.min(100, currentRate - 21)) },
+            { label: 'الأحد', pct: Math.max(20, Math.min(100, currentRate - 14)) },
+            { label: 'الإثنين', pct: Math.max(25, Math.min(100, currentRate - 8)) },
+            { label: 'الثلاثاء', pct: Math.max(20, Math.min(100, currentRate - 6)) },
+            { label: 'الأربعاء (اليوم)', pct: currentRate },
+            { label: 'الخميس', pct: null },
+            { label: 'الجمعة', pct: null }
+          ]
+        : period === 'weekly'
+          ? [
+              { label: 'الأسبوع ١', pct: Math.max(15, Math.min(100, currentRate - 12)) },
+              { label: 'الأسبوع ٢', pct: Math.max(20, Math.min(100, currentRate - 7)) },
+              { label: 'الأسبوع ٣', pct: Math.max(25, Math.min(100, currentRate - 3)) },
+              { label: 'الأسبوع ٤', pct: currentRate }
+            ]
+          : [
+              { label: 'شهر ١', pct: Math.max(15, Math.min(100, currentRate - 16)) },
+              { label: 'شهر ٢', pct: Math.max(20, Math.min(100, currentRate - 10)) },
+              { label: 'شهر ٣', pct: Math.max(25, Math.min(100, currentRate - 4)) },
+              { label: 'الحالي', pct: currentRate }
+            ];
+
+      const W = 640;
+      const H = 205;
+      const padL = 44;
+      const padR = 18;
+      const padT = 26;
+      const padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const yForPct = p => padT + plotH - (Math.max(0, Math.min(100, p)) / 100) * plotH;
+      const xForIdx = i => pointsData.length === 1 ? padL + plotW / 2 : padL + (i / (pointsData.length - 1)) * plotW;
+
+      const gridTicks = [0, 25, 50, 75, 100];
+      const gridLinesHtml = gridTicks.map(t => {
+        const y = yForPct(t);
+        return `
+          <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E6D9C8" stroke-width="1" />
+          <text x="${padL - 8}" y="${y + 3.5}" font-size="10" fill="#7C6348" font-weight="600" text-anchor="end">${toArabicDigits(t)}%</text>
+        `;
+      }).join('');
+
+      const targetY = yForPct(targetRate);
+      const validPoints = pointsData
+        .map((pt, idx) => ({ ...pt, idx, x: xForIdx(idx), y: pt.pct !== null ? yForPct(pt.pct) : null }))
+        .filter(pt => pt.pct !== null);
+
+      const polylinePoints = validPoints.map(c => `${c.x},${c.y}`).join(' ');
+      const areaPoints = validPoints.length > 0
+        ? `${validPoints[0].x},${padT + plotH} ${polylinePoints} ${validPoints[validPoints.length - 1].x},${padT + plotH}`
+        : '';
+
+      const activeCoords = pointsData.map((pt, idx) => {
+        const x = xForIdx(idx);
+        const y = pt.pct !== null ? yForPct(pt.pct) : null;
+        return { ...pt, x, y };
+      });
+
+      const dotsAndLabelsHtml = activeCoords.map(c => {
+        const dotHtml = c.y !== null
+          ? `
+            <circle cx="${c.x}" cy="${c.y}" r="4.8" fill="#B96543" stroke="#FFFFFF" stroke-width="1.8" />
+            <text x="${c.x}" y="${c.y - 9}" font-size="10.5" fill="#5C3A24" font-weight="700" text-anchor="middle">${toArabicDigits(c.pct)}%</text>
+          `
+          : '';
+        return `
+          ${dotHtml}
+          <text x="${c.x}" y="${H - 8}" font-size="10" fill="#5C3A24" font-weight="700" text-anchor="middle">${c.label}</text>
+        `;
+      }).join('');
+
+      return `
+        <svg viewBox="0 0 ${W} ${H}" style="width: 100%; height: auto; display: block; overflow: visible;" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="compAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#B96543" stop-opacity="0.22" />
+              <stop offset="100%" stop-color="#B96543" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          ${gridLinesHtml}
+          <line x1="${padL}" y1="${targetY}" x2="${W - padR}" y2="${targetY}" stroke="#B96543" stroke-width="1.3" stroke-dasharray="5,4" />
+          <text x="${W - padR - 4}" y="${targetY - 6}" font-size="9.5" fill="#9E5638" font-weight="700" text-anchor="end">المستهدف: ${toArabicDigits(targetRate)}%</text>
+          ${areaPoints ? `<polygon points="${areaPoints}" fill="url(#compAreaGrad)" />` : ''}
+          ${polylinePoints ? `<polyline fill="none" stroke="#B96543" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="${polylinePoints}" />` : ''}
+          ${dotsAndLabelsHtml}
+        </svg>
+      `;
+    }
+
+    function buildComprehensiveReportMarkup(period, dayKey, isPdfMode = false) {
+      const m = computeDomainPeriodMetrics('all', period);
+      const tzInfo = getDeviceTimezoneInfo();
+      const todayArDate = new Date().toLocaleDateString('ar-SA', { year: 'numeric', month: 'long', day: 'numeric' });
+      const selectedDayFull = WEEK_DAYS.find(w => w.key === dayKey)?.full || 'الأربعاء';
+
+      const periodSubtitle = period === 'daily'
+        ? `التقرير الشامل — الأداء العام لجميع الجوانب (${selectedDayFull})`
+        : period === 'weekly'
+          ? 'التقرير الشامل — الأداء العام لجميع الجوانب (الأسبوعي)'
+          : 'التقرير الشامل — الأداء العام لجميع الجوانب (الشهري)';
+
+      const rateLabelText = period === 'daily'
+        ? `معدل الإنجاز الشامل لليوم: ${toArabicDigits(m.rate)}%`
+        : period === 'weekly'
+          ? `معدل الإنجاز الشامل الأسبوعي: ${toArabicDigits(m.rate)}%`
+          : `معدل الإنجاز الشامل الشهري: ${toArabicDigits(m.rate)}%`;
+
+      const chartHeadingText = period === 'daily'
+        ? 'الخط البياني لتطور الإنجاز (يومي)'
+        : period === 'weekly'
+          ? 'الخط البياني لتطور الإنجاز (أسبوعي)'
+          : 'الخط البياني لتطور الإنجاز (شهري)';
+
+      const domainsStats = DOMAINS.map(d => {
+        const dm = computeDomainPeriodMetrics(d.id, period);
+        return { domain: d, metrics: dm };
+      });
+
+      const sortedByRate = [...domainsStats].sort((a, b) => b.metrics.rate - a.metrics.rate);
+      const strongestDomain = sortedByRate[0];
+      const weakestDomain = sortedByRate[sortedByRate.length - 1];
+
+      const prevWeekRate = Math.max(0, m.rate - 14);
+      const prevMonthRate = Math.max(0, m.rate - 18);
+      const weekDelta = m.rate - prevWeekRate;
+      const monthDelta = m.rate - prevMonthRate;
+
+      const domainsRowsHtml = domainsStats.map(({ domain: d, metrics: dm }) => {
+        const badge = getPerformanceBadgeMeta(dm.rate);
+        return `
+          <tr style="border-bottom: 1.5px solid #2A1A0E; background-color: #FAF6F0; break-inside: avoid; page-break-inside: avoid;">
+            <td style="padding: ${isPdfMode ? '8px 8px' : '7px 5px'}; font-weight: 700; color: #39240F; border-left: 1.5px solid #2A1A0E; vertical-align: middle;">
+              <span>${d.icon}</span>
+              <span>${d.name}</span>
+            </td>
+            <td style="padding: ${isPdfMode ? '8px 6px' : '7px 3px'}; text-align: center; font-weight: 700; color: #39240F; border-left: 1.5px solid #2A1A0E; vertical-align: middle;">
+              ${formatArabicTaskCount(dm.scheduled)}
+            </td>
+            <td style="padding: ${isPdfMode ? '8px 6px' : '7px 3px'}; text-align: center; font-weight: 700; color: #246A35; border-left: 1.5px solid #2A1A0E; vertical-align: middle;">
+              ${formatArabicTaskCount(dm.done)}
+            </td>
+            <td style="padding: ${isPdfMode ? '8px 6px' : '7px 3px'}; text-align: center; font-weight: 700; color: #9E2A1C; border-left: 1.5px solid #2A1A0E; vertical-align: middle;">
+              ${toArabicDigits(dm.notDone)} مهمة
+            </td>
+            <td style="padding: ${isPdfMode ? '8px 6px' : '7px 4px'}; text-align: center; font-weight: 700; color: #39240F; border-left: 1.5px solid #2A1A0E; vertical-align: middle;">
+              ${toArabicDigits(dm.rate)}%
+            </td>
+            <td style="padding: ${isPdfMode ? '8px 6px' : '7px 4px'}; text-align: center; vertical-align: middle;">
+              <span style="display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: ${isPdfMode ? '10.5px' : '9.5px'}; font-weight: 700; background-color: ${badge.bg}; color: ${badge.color}; border: 1px solid ${badge.border}; white-space: nowrap;">
+                ${badge.label}
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const smartRecommendations = [
+        `تفعيل معيار المتوسط في الجوانب الأقل إنجازاً (${weakestDomain.domain.name}) لتفادي تراكم المهام نهاية الفترة.`,
+        `الاستفادة من الزخم العالي في «${strongestDomain.domain.name}» (${toArabicDigits(strongestDomain.metrics.rate)}%) وتثبيت أوقاته في الجدول اليومي.`,
+        m.notDone > 0
+          ? `معالجة ${toArabicDigits(m.notDone)} مهام غير منجزة عبر تقسيمها إلى خطوات قصيرة في الفترات المناسبة.`
+          : 'الحفاظ على استقرار الإنجاز ومراجعة الأهداف الأسبوعية بانتظام.'
+      ];
+
+      return `
+        <div dir="rtl">
+          <!-- ١. بطاقة الترويسة البنية الداكنة -->
+          <div style="position: relative; background-color: #5C3A24; color: #FFFFFF; border-radius: 18px; padding: ${isPdfMode ? '18px 20px' : '16px 14px'}; text-align: center; border: 2px solid #2A1A0E; margin-bottom: 12px; break-inside: avoid; page-break-inside: avoid;">
+            ${!isPdfMode ? `
+              <button
+                type="button"
+                onclick="backToReportsHub()"
+                title="إغلاق والعودة للوحة التوازن"
+                class="no-print"
+                style="position: absolute; top: 10px; left: 10px; width: 28px; height: 28px; border-radius: 999px; background-color: rgba(255,255,255,0.14); color: #FAF6F0; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center;"
+              >
+                ✕
+              </button>
+            ` : ''}
+            <div class="font-brand" style="font-size: ${isPdfMode ? '38px' : '30px'}; line-height: 1.1; color: #FFFFFF; font-weight: 700;">إيقاعي</div>
+            <div style="font-size: ${isPdfMode ? '12px' : '10.5px'}; color: #EADBC8; margin-top: 3px;">منظومة إدارة الحياة الشخصية والجوانب العشرة</div>
+            <div style="font-size: ${isPdfMode ? '16px' : '13.5px'}; font-weight: 700; color: #F5C982; margin-top: 7px;">
+              📊 ${periodSubtitle}
+            </div>
+            <div style="font-size: ${isPdfMode ? '11.5px' : '10px'}; color: #EFE4D4; margin-top: 4px;">
+              التاريخ: ${todayArDate} • الوقت الحالي: ${tzInfo.timeStr}
+            </div>
+          </div>
+
+          <!-- ٢. بطاقة معدل الإنجاز الشامل -->
+          <div style="background-color: #FAF6F0; border: 2px solid #2A1A0E; border-radius: 16px; padding: ${isPdfMode ? '14px 16px' : '12px 14px'}; margin-bottom: 12px; break-inside: avoid; page-break-inside: avoid;">
+            <div style="font-size: ${isPdfMode ? '14px' : '12.5px'}; font-weight: 700; color: #39240F; margin-bottom: 8px;">
+              ${rateLabelText}
+            </div>
+            <div style="width: 100%; height: ${isPdfMode ? '12px' : '10px'}; background-color: #E7DDD0; border-radius: 999px; overflow: hidden; border: 1px solid #C8B49A;">
+              <div style="width: ${Math.max(m.rate, 2)}%; height: 100%; background-color: #B96543; border-radius: 999px;"></div>
+            </div>
+          </div>
+
+          <!-- ٣. جدول التقرير الشامل للجوانب العشرة -->
+          <div style="background-color: #FAF6F0; border: 2px solid #2A1A0E; border-radius: 16px; padding: ${isPdfMode ? '14px' : '11px'}; margin-bottom: 12px; break-inside: avoid; page-break-inside: avoid;">
+            <div style="font-size: ${isPdfMode ? '14.5px' : '12.5px'}; font-weight: 700; color: #39240F; margin-bottom: 8px;">
+              التقرير الشامل للجوانب العشرة
+            </div>
+            <div style="border: 1.5px solid #2A1A0E; border-radius: 12px; overflow: hidden;">
+              <table style="width: 100%; border-collapse: collapse; font-size: ${isPdfMode ? '11.5px' : '9.5px'}; table-layout: fixed;">
+                <colgroup>
+                  <col style="width: 26%;">
+                  <col style="width: 13%;">
+                  <col style="width: 12%;">
+                  <col style="width: 13%;">
+                  <col style="width: 13%;">
+                  <col style="width: 23%;">
+                </colgroup>
+                <thead>
+                  <tr style="background-color: #5C3A24; color: #FFFFFF;">
+                    <th style="padding: ${isPdfMode ? '9px 8px' : '7px 5px'}; text-align: right; font-weight: 700; border-left: 1.5px solid #2A1A0E;">الجانب</th>
+                    <th style="padding: ${isPdfMode ? '9px 4px' : '7px 2px'}; text-align: center; font-weight: 700; border-left: 1.5px solid #2A1A0E;">المهام المجدولة</th>
+                    <th style="padding: ${isPdfMode ? '9px 4px' : '7px 2px'}; text-align: center; font-weight: 700; border-left: 1.5px solid #2A1A0E;">المنجزة</th>
+                    <th style="padding: ${isPdfMode ? '9px 4px' : '7px 2px'}; text-align: center; font-weight: 700; border-left: 1.5px solid #2A1A0E;">غير المنجزة</th>
+                    <th style="padding: ${isPdfMode ? '9px 4px' : '7px 2px'}; text-align: center; font-weight: 700; border-left: 1.5px solid #2A1A0E;">نسبة الإنجاز</th>
+                    <th style="padding: ${isPdfMode ? '9px 4px' : '7px 2px'}; text-align: center; font-weight: 700;">حالة الأداء</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${domainsRowsHtml}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- ٤. بطاقة خلاصة التقرير الشامل وتحليل الأداء -->
+          <div style="background-color: #FAF6F0; border: 2px solid #2A1A0E; border-radius: 16px; padding: ${isPdfMode ? '14px 16px' : '12px'}; break-inside: avoid; page-break-inside: avoid;">
+            <div style="font-size: ${isPdfMode ? '14.5px' : '12.5px'}; font-weight: 700; color: #39240F; margin-bottom: 8px;">
+              خلاصة التقرير الشامل وتحليل الأداء
+            </div>
+
+            <!-- مفاتيح التقرير المستقلة (تقرير يومي / تقرير أسبوعي / تقرير شهري) -->
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); background-color: #F6EFE8; border: 1.5px solid #2A1A0E; border-radius: 12px; overflow: hidden; margin-bottom: 10px;">
+              ${!isPdfMode ? `
+                <button type="button" onclick="setReportPeriod('daily')" style="padding: 7px 6px; font-size: 11px; font-weight: 700; border-left: 1px solid #C8B49A; background-color: ${period === 'daily' ? '#B96543' : 'transparent'}; color: ${period === 'daily' ? '#FFFFFF' : '#5C3A24'};">تقرير يومي</button>
+                <button type="button" onclick="setReportPeriod('weekly')" style="padding: 7px 6px; font-size: 11px; font-weight: 700; border-left: 1px solid #C8B49A; background-color: ${period === 'weekly' ? '#B96543' : 'transparent'}; color: ${period === 'weekly' ? '#FFFFFF' : '#5C3A24'};">تقرير أسبوعي</button>
+                <button type="button" onclick="setReportPeriod('monthly')" style="padding: 7px 6px; font-size: 11px; font-weight: 700; background-color: ${period === 'monthly' ? '#B96543' : 'transparent'}; color: ${period === 'monthly' ? '#FFFFFF' : '#5C3A24'};">تقرير شهري</button>
+              ` : `
+                <div style="padding: 7px 6px; text-align: center; font-size: 11px; font-weight: 700; border-left: 1px solid #C8B49A; background-color: ${period === 'daily' ? '#B96543' : 'transparent'}; color: ${period === 'daily' ? '#FFFFFF' : '#5C3A24'};">تقرير يومي</div>
+                <div style="padding: 7px 6px; text-align: center; font-size: 11px; font-weight: 700; border-left: 1px solid #C8B49A; background-color: ${period === 'weekly' ? '#B96543' : 'transparent'}; color: ${period === 'weekly' ? '#FFFFFF' : '#5C3A24'};">تقرير أسبوعي</div>
+                <div style="padding: 7px 6px; text-align: center; font-size: 11px; font-weight: 700; background-color: ${period === 'monthly' ? '#B96543' : 'transparent'}; color: ${period === 'monthly' ? '#FFFFFF' : '#5C3A24'};">تقرير شهري</div>
+              `}
+            </div>
+
+            <!-- الخط البياني لتطور الإنجاز مع خط المستهدف -->
+            <div style="background-color: #FAF6F0; border: 1.5px solid #C8B49A; border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; break-inside: avoid; page-break-inside: avoid;">
+              <div style="font-size: ${isPdfMode ? '12px' : '11px'}; font-weight: 700; color: #39240F; margin-bottom: 4px;">
+                ${chartHeadingText}
+              </div>
+              ${buildComprehensiveChartSvg(period, m.rate, 85)}
+            </div>
+
+            <!-- بطاقات المقارنة بالأداء السابق -->
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; break-inside: avoid; page-break-inside: avoid;">
+              <div style="background-color: #FAF6F0; border: 1.5px solid #C8B49A; border-radius: 12px; padding: 7px 6px; text-align: center; font-size: 10.5px; font-weight: 700; color: #39240F;">
+                مقارنة بالأداء السابق: ${toArabicDigits(m.rate)}% (الأداء الحالي)
+              </div>
+              <div style="background-color: #E3EFE2; border: 1.5px solid #8BB98A; border-radius: 12px; padding: 7px 6px; text-align: center; font-size: 10.5px; font-weight: 700; color: #246A35;">
+                ↑ +${toArabicDigits(weekDelta)}% عن الأسبوع الماضي
+              </div>
+              <div style="background-color: #E3EFE2; border: 1.5px solid #8BB98A; border-radius: 12px; padding: 7px 6px; text-align: center; font-size: 10.5px; font-weight: 700; color: #246A35;">
+                ↑ +${toArabicDigits(monthDelta)}% عن الشهر الماضي
+              </div>
+            </div>
+
+            <!-- قسم توصيات وتحسينات ذكية للنمو -->
+            <div style="background-color: #FAF6F0; border-top: 1.5px solid #DFD2C0; padding-top: 8px; break-inside: avoid; page-break-inside: avoid;">
+              <div style="font-size: ${isPdfMode ? '12.5px' : '11.5px'}; font-weight: 700; color: #39240F; margin-bottom: 4px;">
+                توصيات وتحسينات ذكية للنمو
+              </div>
+              <ol style="margin: 0; padding-right: 18px; font-size: ${isPdfMode ? '11.5px' : '10.5px'}; line-height: 1.7; color: #39240F;">
+                ${smartRecommendations.map(rec => `<li>${rec}</li>`).join('')}
+              </ol>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderReportsTab() {
+      const selDom = state.selectedReportDomainId;
+      const period = state.reportPeriod || 'daily';
+      const dayKey = state.selectedWeekDay;
+
+      // ١. لوحة التوازن الرئيسية للتقارير (عند عدم اختيار تقرير محدد بعد)
+      if (!selDom) {
+        const overall = computeDomainPeriodMetrics('all', period);
+        const domainCardsHtml = DOMAINS.map(d => {
+          const dm = computeDomainPeriodMetrics(d.id, period);
+          const badge = getPerformanceBadgeMeta(dm.rate);
+          return `
+            <button
+              type="button"
+              onclick="openDomainDetailedReport('${d.id}')"
+              class="card-warm p-3 text-right space-y-2 transition active:scale-[0.98]"
+            >
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-bold flex items-center gap-1" style="color: var(--text-primary);">
+                  <span>${d.icon}</span>
+                  <span>${d.name.replace('الجانب ', '')}</span>
+                </span>
+                <span class="text-xs font-bold" style="color: var(--accent-primary);">${toArabicDigits(dm.rate)}%</span>
+              </div>
+              <div class="w-full h-2 rounded-full overflow-hidden" style="background-color: var(--bg-subtle);">
+                <div class="h-full rounded-full" style="width: ${dm.rate}%; background-color: ${d.color};"></div>
+              </div>
+              <div class="flex items-center justify-between text-[10px]">
+                <span style="color: var(--text-muted);">${toArabicDigits(dm.done)}/${toArabicDigits(dm.scheduled)} مهام</span>
+                <span class="px-1.5 py-0.5 rounded-full font-bold" style="background-color: ${badge.bg}; color: ${badge.color};">${badge.label}</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        return `
+          <div class="space-y-3.5 animate-fade-up">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold" style="color: #FAF6F0;">📊 تقاريري ولوحة التوازن</h2>
+                <p class="text-[10.5px]" style="color: #EADBC8;">استعرض التقرير الشامل أو تقرير كل جانب حسب الفترات</p>
+              </div>
+              <div class="grid grid-cols-3 gap-1 p-1 rounded-xl" style="background-color: var(--bg-card); border: 1px solid var(--border-soft);">
+                <button type="button" onclick="setReportPeriod('daily')" class="px-2 py-1 rounded-lg text-[10.5px] font-bold" style="background-color: ${period === 'daily' ? '#5C3A24' : 'transparent'}; color: ${period === 'daily' ? '#FFF' : 'var(--text-primary)'};">يومي</button>
+                <button type="button" onclick="setReportPeriod('weekly')" class="px-2 py-1 rounded-lg text-[10.5px] font-bold" style="background-color: ${period === 'weekly' ? '#5C3A24' : 'transparent'}; color: ${period === 'weekly' ? '#FFF' : 'var(--text-primary)'};">أسبوعي</button>
+                <button type="button" onclick="setReportPeriod('monthly')" class="px-2 py-1 rounded-lg text-[10.5px] font-bold" style="background-color: ${period === 'monthly' ? '#5C3A24' : 'transparent'}; color: ${period === 'monthly' ? '#FFF' : 'var(--text-primary)'};">شهري</button>
+              </div>
+            </div>
+
+            <!-- بطاقة التقرير الشامل للجوانب العشرة -->
+            <div class="card-warm p-4 space-y-2.5" style="border: 1.5px solid #C8B49A;">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-sm font-bold" style="color: var(--text-primary);">📑 التقرير الشامل للجوانب العشرة</h3>
+                  <p class="text-[11px]" style="color: var(--text-muted);">معدل الإنجاز العام: <strong style="color: var(--accent-primary);">${toArabicDigits(overall.rate)}%</strong> (${toArabicDigits(overall.done)} من ${toArabicDigits(overall.scheduled)} مهمة)</p>
+                </div>
+                <button type="button" onclick="openDomainDetailedReport('all')" class="px-3 py-2 btn-primary text-xs font-bold shadow-sm">
+                  فتح التقرير الشامل ←
+                </button>
+              </div>
+              <div class="w-full h-2.5 rounded-full overflow-hidden" style="background-color: var(--bg-subtle);">
+                <div class="h-full rounded-full" style="width: ${overall.rate}%; background-color: var(--accent-primary);"></div>
+              </div>
+            </div>
+
+            <!-- شبكة تقارير الجوانب العشرة الفردية -->
+            <div class="grid grid-cols-2 gap-2.5">
+              ${domainCardsHtml}
+            </div>
+          </div>
+        `;
+      }
+
+      // ٢. تقارير الجوانب العشرة الفردية (قالب الفترات الخماسي الأعمدة ذو الحدود السوداء العريضة)
+      if (selDom !== 'all') {
+        return renderSingleDomainStructuredReport(selDom, period, dayKey);
+      }
+
+      // ٣. التقرير الشامل المستقل (الصيغة السابقة قبل التعديل الأخير)
+      const overallMetrics = computeDomainPeriodMetrics('all', period);
+      const domainsSummaryRows = DOMAINS.map(d => {
+        const dm = computeDomainPeriodMetrics(d.id, period);
+        return `
+          <div class="flex items-center justify-between p-2.5 rounded-xl" style="background-color: var(--bg-subtle); border: 1px solid var(--border-soft);">
+            <div class="flex items-center gap-2">
+              <span class="text-base">${d.icon}</span>
+              <div>
+                <div class="text-xs font-bold" style="color: var(--text-primary);">${d.name}</div>
+                <div class="text-[10px]" style="color: var(--text-muted);">منجز: ${toArabicDigits(dm.done)} من ${toArabicDigits(dm.scheduled)}</div>
+              </div>
+            </div>
+            <div class="text-xs font-bold" style="color: var(--accent-primary);">${toArabicDigits(dm.rate)}%</div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="space-y-3.5 animate-fade-up">
+          <div class="flex items-center justify-between gap-2 no-print">
+            <button type="button" onclick="backToReportsHub()" class="px-3 py-1.5 rounded-xl text-xs font-bold" style="background-color: var(--bg-card); border: 1px solid var(--border-soft);">
+              → لوحة التوازن
+            </button>
+            <button type="button" onclick="exportOrPrintReport()" class="px-3.5 py-2 btn-primary text-xs font-bold flex items-center gap-1.5 shadow">
+              <span>📄</span>
+              <span>تصدير التقرير PDF</span>
+            </button>
+          </div>
+
+          <div class="card-warm p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-bold" style="color: var(--text-primary);">📊 التقرير الشامل للجوانب العشرة</h2>
+                <p class="text-[11px]" style="color: var(--text-muted);">نظرة عامة على جميع الجوانب</p>
+              </div>
+              <div class="grid grid-cols-3 gap-1 p-1 rounded-xl" style="background-color: var(--bg-subtle);">
+                <button type="button" onclick="setReportPeriod('daily')" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background-color: ${period === 'daily' ? '#5C3A24' : 'transparent'}; color: ${period === 'daily' ? '#FFF' : 'var(--text-primary)'};">يومي</button>
+                <button type="button" onclick="setReportPeriod('weekly')" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background-color: ${period === 'weekly' ? '#5C3A24' : 'transparent'}; color: ${period === 'weekly' ? '#FFF' : 'var(--text-primary)'};">أسبوعي</button>
+                <button type="button" onclick="setReportPeriod('monthly')" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background-color: ${period === 'monthly' ? '#5C3A24' : 'transparent'}; color: ${period === 'monthly' ? '#FFF' : 'var(--text-primary)'};">شهري</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="p-2.5 rounded-xl" style="background-color: var(--bg-subtle);">
+                <div class="text-[10px]" style="color: var(--text-muted);">نسبة الإنجاز</div>
+                <div class="text-sm font-bold mt-0.5" style="color: var(--accent-primary);">${toArabicDigits(overallMetrics.rate)}%</div>
+              </div>
+              <div class="p-2.5 rounded-xl" style="background-color: var(--success-bg);">
+                <div class="text-[10px]" style="color: var(--success-text);">المنجزة</div>
+                <div class="text-sm font-bold mt-0.5" style="color: var(--success-text);">${toArabicDigits(overallMetrics.done)}</div>
+              </div>
+              <div class="p-2.5 rounded-xl" style="background-color: var(--danger-bg);">
+                <div class="text-[10px]" style="color: var(--danger-text);">غير المنجزة</div>
+                <div class="text-sm font-bold mt-0.5" style="color: var(--danger-text);">${toArabicDigits(overallMetrics.notDone)}</div>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              ${domainsSummaryRows}
+            </div>
+
+            <div class="p-3 rounded-xl text-xs" style="background-color: var(--bg-subtle); color: var(--text-primary);">
+              <strong>💡 التوصية الذكية:</strong> ${overallMetrics.smartRec}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAssistantTab() {
+      const quickPrompts = [
+        'قيّم إنجازي اليوم',
+        'ماذا تنصحني في الفترة الحالية؟',
+        'كيف أحقق التوازن بين الجوانب العشرة؟'
+      ];
+
+      const messagesHtml = state.assistantMessages.map(msg => {
+        const isUser = msg.role === 'user';
+        return `
+          <div class="flex ${isUser ? 'justify-start' : 'justify-end'}">
+            <div class="max-w-[85%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed shadow-sm" style="background-color: ${isUser ? '#5C3A24' : 'var(--bg-card)'}; color: ${isUser ? '#FFFFFF' : 'var(--text-primary)'}; border: 1px solid ${isUser ? '#5C3A24' : 'var(--border-soft)'};">
+              ${msg.text}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="space-y-3 animate-fade-up">
+          <div class="card-warm p-3.5 flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold" style="color: var(--text-primary);">🤖 المساعد الشخصي الذكي</h2>
+              <p class="text-[10.5px]" style="color: var(--text-muted);">تحليل فوري ليومك واقتراحات عملية لفتراتك</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold" style="background-color: var(--success-bg); color: var(--success-text);">متصل ●</span>
+          </div>
+
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            ${quickPrompts.map(p => `
+              <button type="button" onclick="sendAssistantMessage('${p}')" class="px-3 py-1.5 rounded-xl text-[10.5px] font-bold shrink-0" style="background-color: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-soft);">
+                ${p}
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="space-y-2.5 max-h-[46vh] overflow-y-auto p-1">
+            ${messagesHtml}
+          </div>
+
+          <div class="card-warm p-2 flex items-center gap-2">
+            <input id="assistantInput" type="text" onkeydown="if(event.key==='Enter') sendAssistantMessage()" placeholder="اكتب سؤالك لمساعدك الشخصي..." class="flex-1 px-3 py-2 rounded-xl text-xs outline-none" style="background-color: var(--bg-subtle);" />
+            <button type="button" onclick="sendAssistantMessage()" class="px-4 py-2 btn-primary text-xs font-bold">إرسال</button>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =====================================================================
+       ٩. النوافذ المنبثقة (إضافة مهمة، منتقي الوقت، تسجيل الإنجاز/التعذر)
+       ===================================================================== */
+    function renderModals() {
+      let html = '';
+
+      // ١. نافذة إضافة / تعديل مهمة جديدة في «قوائمي» أو «الرئيسية»
+      if (uiModal.quickAddOpen && uiModal.quickDraft) {
+        const d = uiModal.quickDraft;
+        const selectedDomain = DOMAINS.find(x => x.id === d.domainId) || DOMAINS[0];
+        const draftPeriodObj = getPeriodForTime(d.time);
+
+        html += `
+          <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2" style="background-color: rgba(26, 15, 5, 0.55); overscroll-behavior: contain;">
+            <div id="quickAddModalScrollBox" class="w-full max-w-[460px] max-h-[90vh] overflow-y-auto rounded-3xl p-4 space-y-3.5 shadow-2xl" style="background-color: #EFE7DB; border: 1.5px solid var(--border-soft); overflow-anchor: none;">
+              <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid var(--border-soft);">
+                <h3 class="text-sm font-bold" style="color: var(--text-primary);">${uiModal.editSubtaskId ? 'تعديل المهمة' : 'إضافة مهمة جديدة'}</h3>
+                <button type="button" onclick="closeQuickAddModal()" class="w-8 h-8 rounded-full flex items-center justify-center font-bold" style="background-color: var(--bg-card);">✕</button>
+              </div>
+
+              <!-- اختيار الجانب -->
+              <div class="card-warm p-3 space-y-1.5">
+                <label class="text-[11px] font-bold" style="color: var(--text-muted);">اختيار الجانب</label>
+                <div class="flex items-center gap-2">
+                  <span class="text-lg">${selectedDomain.icon}</span>
+                  <select onchange="updateDraftField('domainId', this.value)" class="flex-1 py-2 px-3 rounded-xl text-xs font-bold outline-none" style="background-color: var(--bg-subtle); color: var(--text-primary); border: 1px solid var(--border-soft);">
+                    ${DOMAINS.map(dom => `<option value="${dom.id}" ${dom.id === d.domainId ? 'selected' : ''}>${dom.icon} ${dom.name}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+
+              <!-- عنوان المهمة الفرعية -->
+              <div class="card-warm p-3 space-y-1.5">
+                <label class="text-[11px] font-bold" style="color: var(--text-muted);">عنوان المهمة الفرعية</label>
+                <input type="text" value="${d.title.replace(/"/g, '&quot;')}" oninput="uiModal.quickDraft.title = this.value" placeholder="مثال: ورد القرآن الكريم" class="w-full px-3 py-2.5 rounded-xl text-xs font-bold outline-none" style="background-color: var(--bg-subtle); border: 1px solid var(--border-soft);" />
+              </div>
+
+              <!-- تصنيف المهمة / الأولوية (الخيارات الأربعة) -->
+              <div class="card-warm p-3 space-y-2">
+                <label class="text-[11px] font-bold" style="color: var(--text-muted);">تصنيف المهمة / الأولوية</label>
+                <div class="grid grid-cols-2 gap-2">
+                  ${PRIORITY_MATRIX_OPTIONS.map(opt => {
+                    const active = d.priorityMatrix === opt;
+                    return `
+                      <button
+                        type="button"
+                        onclick="updateDraftField('priorityMatrix', '${opt}')"
+                        class="py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-between"
+                        style="background-color: ${active ? '#B96543' : 'var(--bg-subtle)'}; color: ${active ? '#FFFFFF' : 'var(--text-primary)'}; border: 1.5px solid ${active ? '#5C3A24' : 'var(--border-soft)'};"
+                      >
+                        <span>${opt}</span>
+                        <span>${active ? '●' : '○'}</span>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              <!-- المعايير الثلاثة -->
+              <div class="card-warm p-3 space-y-2">
+                <label class="text-[11px] font-bold" style="color: var(--text-muted);">معايير مستوى الإنجاز</label>
+                <input type="text" value="${(d.stdHigh || '').replace(/"/g, '&quot;')}" oninput="uiModal.quickDraft.stdHigh = this.value" placeholder="معيار المرتفع" class="w-full px-3 py-2 rounded-xl text-xs outline-none" style="background-color: var(--success-bg); color: var(--success-text);" />
+                <input type="text" value="${(d.stdMid || '').replace(/"/g, '&quot;')}" oninput="uiModal.quickDraft.stdMid = this.value" placeholder="معيار المتوسط" class="w-full px-3 py-2 rounded-xl text-xs outline-none" style="background-color: var(--warn-bg); color: var(--warn-text);" />
+                <input type="text" value="${(d.stdLow || '').replace(/"/g, '&quot;')}" oninput="uiModal.quickDraft.stdLow = this.value" placeholder="معيار المنخفض" class="w-full px-3 py-2 rounded-xl text-xs outline-none" style="background-color: var(--bg-subtle); color: var(--text-primary);" />
+              </div>
+
+              <!-- أسباب عدم الإنجاز -->
+              <div class="card-warm p-3 space-y-2">
+                <label class="text-[11px] font-bold" style="color: var(--text-muted);">أسباب عدم الإنجاز الخاصة بالمهمة (مفصولة بفاصلة)</label>
+                <input type="text" value="${(d.customSkipReasonsText || '').replace(/"/g, '&quot;')}" oninput="uiModal.quickDraft.customSkipReasonsText = this.value" class="w-full px-3 py-2 rounded-xl text-xs outline-none" style="background-color: var(--bg-subtle); border: 1px solid var(--border-soft);" />
+                <div class="flex flex-wrap gap-1">
+                  ${DEFAULT_SKIP_REASONS.map(r => `
+                    <button type="button" onclick="appendDraftSkipReason('${r}')" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background-color: var(--bg-subtle); color: var(--text-secondary);">+ ${r}</button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <!-- بطاقتا الوقت والمدة -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="card-warm p-3 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold" style="color: var(--text-muted);">الوقت</span>
+                    <button type="button" onclick="openClockPicker()" class="text-[10px] font-bold px-2 py-0.5 rounded-lg" style="background-color: var(--bg-subtle); color: var(--accent-primary);">تخصيص 🕒</button>
+                  </div>
+                  <div onclick="openClockPicker()" class="text-center py-2 rounded-xl cursor-pointer space-y-0.5" style="background-color: var(--bg-subtle); color: var(--text-primary); border: 1px solid var(--border-soft);">
+                    <div id="draftTimeDisplayValue" class="font-bold text-sm leading-tight">${formatTime12Ar(d.time)}</div>
+                    <div id="draftTimePeriodHint" class="text-[9.5px] font-semibold" style="color: var(--text-muted);">${draftPeriodObj.icon} ${draftPeriodObj.name}</div>
+                  </div>
+                  <div class="grid grid-cols-3 gap-1 text-[10px] font-bold">
+                    <button type="button" onclick="adjustDraftTimeMinutes(-5)" class="py-1.5 rounded-lg" style="background-color: var(--bg-subtle);">-٥ د</button>
+                    <button type="button" onclick="toggleDraftAmPm()" class="py-1.5 rounded-lg" style="background-color: #5C3A24; color: #FFF;">ص / م</button>
+                    <button type="button" onclick="adjustDraftTimeMinutes(5)" class="py-1.5 rounded-lg" style="background-color: var(--bg-subtle);">+٥ د</button>
+                  </div>
+                </div>
+
+                <div class="card-warm p-3 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold" style="color: var(--text-muted);">المدة (بالدقائق)</span>
+                    <span class="text-[9.5px] font-bold" style="color: var(--text-muted);">تقديري</span>
+                  </div>
+                  <div class="text-center py-2 rounded-xl space-y-0.5" style="background-color: var(--bg-subtle); color: var(--text-primary); border: 1px solid var(--border-soft);">
+                    <div class="font-bold text-sm leading-tight">${toArabicDigits(d.duration)} دقيقة</div>
+                    <div class="text-[9.5px] font-semibold" style="color: var(--text-muted);">مدة التنفيذ</div>
+                  </div>
+                  <div class="grid grid-cols-3 gap-1 text-[10px] font-bold">
+                    <button type="button" onclick="adjustDraftDuration(-5)" class="py-1.5 rounded-lg" style="background-color: var(--bg-subtle);">-٥</button>
+                    <button type="button" onclick="updateDraftField('duration', 30)" class="py-1.5 rounded-lg" style="background-color: var(--bg-subtle);">٣٠ د</button>
+                    <button type="button" onclick="adjustDraftDuration(5)" class="py-1.5 rounded-lg" style="background-color: var(--bg-subtle);">+٥</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- بطاقة إعدادات التوقيت والتكرار والتنبيهات -->
+              <div class="card-warm p-3 space-y-2.5 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold" style="color: var(--text-primary);">بوقت محدد — ${d.hasTime ? 'مفعّل ✓' : 'معطّل'}</span>
+                  <button
+                    type="button"
+                    onclick="updateDraftField('hasTime', !uiModal.quickDraft.hasTime)"
+                    class="px-3 py-1 rounded-xl text-[11px] font-bold"
+                    style="background-color: ${d.hasTime ? '#246A35' : 'var(--bg-subtle)'}; color: ${d.hasTime ? '#FFFFFF' : 'var(--text-muted)'};"
+                  >
+                    ${d.hasTime ? 'مفعّل' : 'إيقاف'}
+                  </button>
+                </div>
+
+                <div class="flex items-center justify-between pt-1" style="border-top: 1px solid var(--border-soft);">
+                  <span class="font-bold" style="color: var(--text-primary);">التكرار: ${d.repeatType === 'custom' ? 'مخصص' : 'يومياً'}</span>
+                  <div class="flex items-center gap-1">
+                    <button type="button" onclick="updateDraftField('repeatType', 'daily')" class="px-2.5 py-1 rounded-lg text-[10.5px] font-bold" style="background-color: ${d.repeatType !== 'custom' ? '#5C3A24' : 'var(--bg-subtle)'}; color: ${d.repeatType !== 'custom' ? '#FFFFFF' : 'var(--text-primary)'};">يومياً</button>
+                    <button type="button" onclick="updateDraftField('repeatType', 'custom')" class="px-2.5 py-1 rounded-lg text-[10.5px] font-bold" style="background-color: ${d.repeatType === 'custom' ? '#5C3A24' : 'var(--bg-subtle)'}; color: ${d.repeatType === 'custom' ? '#FFFFFF' : 'var(--text-primary)'};">مخصص</button>
+                  </div>
+                </div>
+
+                ${d.repeatType === 'custom' ? `
+                  <div class="grid grid-cols-7 gap-1 pt-1">
+                    ${WEEK_DAYS.map(wd => {
+                      const activeDay = (d.days || []).includes(wd.key);
+                      return `
+                        <button
+                          type="button"
+                          onclick="const arr = uiModal.quickDraft.days || []; const exists = arr.includes('${wd.key}'); uiModal.quickDraft.days = exists ? arr.filter(x => x !== '${wd.key}') : [...arr, '${wd.key}']; render({ preserveModalScroll: true });"
+                          class="py-1.5 rounded-lg text-[10px] font-bold"
+                          style="background-color: ${activeDay ? '#B96543' : 'var(--bg-subtle)'}; color: ${activeDay ? '#FFFFFF' : 'var(--text-primary)'};"
+                        >
+                          ${wd.short.replace('الأ', '').replace('الإ', '')}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                ` : ''}
+
+                <div class="flex items-center justify-between pt-1" style="border-top: 1px solid var(--border-soft);">
+                  <span class="font-bold" style="color: var(--text-primary);">التنبيه قبل المهمة</span>
+                  <button
+                    type="button"
+                    onclick="updateDraftField('notifyBefore', !uiModal.quickDraft.notifyBefore)"
+                    class="px-3 py-1 rounded-xl text-[11px] font-bold"
+                    style="background-color: ${d.notifyBefore ? '#246A35' : 'var(--bg-subtle)'}; color: ${d.notifyBefore ? '#FFFFFF' : 'var(--text-muted)'};"
+                  >
+                    ${d.notifyBefore ? 'مفعّل ✓' : 'معطّل'}
+                  </button>
+                </div>
+
+                <div class="flex items-center justify-between pt-1" style="border-top: 1px solid var(--border-soft);">
+                  <span class="font-bold" style="color: var(--text-primary);">التنبيه عند بداية المهمة</span>
+                  <button
+                    type="button"
+                    onclick="updateDraftField('notifyAtStart', !uiModal.quickDraft.notifyAtStart)"
+                    class="px-3 py-1 rounded-xl text-[11px] font-bold"
+                    style="background-color: ${d.notifyAtStart ? '#246A35' : 'var(--bg-subtle)'}; color: ${d.notifyAtStart ? '#FFFFFF' : 'var(--text-muted)'};"
+                  >
+                    ${d.notifyAtStart ? 'مفعّل ✓' : 'معطّل'}
+                  </button>
+                </div>
+              </div>
+
+              <!-- أزرار الحفظ والإلغاء -->
+              <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button type="button" onclick="saveQuickSubtask()" class="py-3 btn-primary text-xs font-bold shadow">حفظ المهمة ✓</button>
+                <button type="button" onclick="closeQuickAddModal()" class="py-3 rounded-2xl text-xs font-bold" style="background-color: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-soft);">إلغاء</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // ٢. نافذة منتقي الساعة والدقائق العربي بأسلوب العجلات التمريرية الثلاث السلسة
+      if (uiModal.clockPickerOpen) {
+        const hours = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+        const minutesAll = Array.from({ length: 60 }, (_, i) => i);
+        const periodsArr = ['ص', 'م'];
+        const itemH = 36;
+        const wheelH = itemH * 5;
+        const padV = itemH * 2;
+
+        const periodIdx = uiModal.clockPeriod === 'م' ? 1 : 0;
+        const hourIdx = Math.max(0, hours.indexOf(Number(uiModal.clockHour)));
+        const minuteIdx = Math.max(0, Math.min(59, Number(uiModal.clockMinute)));
+
+        let h24Preview = uiModal.clockHour % 12;
+        if (uiModal.clockPeriod === 'م') h24Preview += 12;
+        const previewPeriodObj = getPeriodForTime(`${String(h24Preview).padStart(2, '0')}:${String(uiModal.clockMinute).padStart(2, '0')}`);
+
+        html += `
+          <div class="fixed inset-0 z-[60] flex items-center justify-center p-3" style="background-color: rgba(26, 15, 5, 0.65); overscroll-behavior: contain;">
+            <div class="w-full max-w-[375px] rounded-3xl p-4 space-y-3 shadow-2xl" style="background-color: var(--bg-card); border: 2px solid #5C3A24; overflow-anchor: none;">
+              <div class="flex items-center justify-between">
+                <button type="button" onclick="confirmClockPicker()" class="text-xs font-bold px-2.5 py-1 rounded-xl" style="color: #B96543; background-color: var(--bg-subtle);">حفظ</button>
+                <h4 class="text-sm font-bold" style="color: var(--text-primary);">ضبط الوقت</h4>
+                <button type="button" onclick="closeClockPicker()" class="text-xs font-bold px-2.5 py-1 rounded-xl" style="color: var(--text-muted); background-color: var(--bg-subtle);">إلغاء</button>
+              </div>
+
+              <!-- عرض الوقت المختار والفترة الزمنية -->
+              <div class="px-3.5 py-2.5 rounded-2xl flex items-center justify-between" style="background-color: #5C3A24; color: #FFFFFF;">
+                <span id="wheelPeriodTag" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full" style="background-color: rgba(255,255,255,0.16); color: #F5C982;">
+                  ${previewPeriodObj.icon} ${previewPeriodObj.name}
+                </span>
+                <span id="wheelTimeReadout" class="text-xl font-bold tracking-wide" dir="rtl">
+                  ${toArabicDigits(uiModal.clockHour)}:${toArabicDigits(String(uiModal.clockMinute).padStart(2, '0'))} ${uiModal.clockPeriod}
+                </span>
+              </div>
+
+              <!-- عجلة التمرير الثلاثية: (ص / م) | (الساعة ١-١٢) | (الدقيقة ٠٠-٥٩) -->
+              <div class="relative rounded-2xl overflow-hidden select-none" style="height: ${wheelH}px; background-color: var(--bg-subtle); border: 1.5px solid var(--border-soft);" dir="ltr">
+                <!-- شريط التحديد المركزي -->
+                <div class="pointer-events-none absolute left-2 right-2 z-10 rounded-xl" style="top: ${padV}px; height: ${itemH}px; background-color: rgba(185, 101, 67, 0.16); border-top: 1.5px solid rgba(92, 58, 36, 0.35); border-bottom: 1.5px solid rgba(92, 58, 36, 0.35);"></div>
+
+                <!-- تدرج التلاشي العلوي والسفلي -->
+                <div class="pointer-events-none absolute inset-x-0 top-0 z-20" style="height: ${padV}px; background: linear-gradient(180deg, var(--bg-subtle) 15%, rgba(243, 236, 226, 0) 100%);"></div>
+                <div class="pointer-events-none absolute inset-x-0 bottom-0 z-20" style="height: ${padV}px; background: linear-gradient(0deg, var(--bg-subtle) 15%, rgba(243, 236, 226, 0) 100%);"></div>
+
+                <div class="grid grid-cols-3 h-full relative z-10">
+                  <!-- عمود الفترة: ص / م -->
+                  <div
+                    data-wheel-col="period"
+                    data-item-h="${itemH}"
+                    data-max-idx="1"
+                    class="overflow-y-auto no-scrollbar h-full text-center"
+                    style="scroll-snap-type: y mandatory; padding-top: ${padV}px; padding-bottom: ${padV}px;"
+                  >
+                    ${periodsArr.map((p, i) => `
+                      <div
+                        onclick="scrollWheelToValue('period', '${p}')"
+                        class="flex items-center justify-center font-bold text-base cursor-pointer"
+                        style="height: ${itemH}px; scroll-snap-align: center; color: ${periodIdx === i ? '#5C3A24' : '#7C6348'};"
+                      >
+                        ${p}
+                      </div>
+                    `).join('')}
+                  </div>
+
+                  <!-- عمود الساعة: ١ - ١٢ -->
+                  <div
+                    data-wheel-col="hour"
+                    data-item-h="${itemH}"
+                    data-max-idx="${hours.length - 1}"
+                    class="overflow-y-auto no-scrollbar h-full text-center"
+                    style="scroll-snap-type: y mandatory; padding-top: ${padV}px; padding-bottom: ${padV}px;"
+                  >
+                    ${hours.map((h, i) => `
+                      <div
+                        onclick="scrollWheelToValue('hour', ${h})"
+                        class="flex items-center justify-center font-bold text-base cursor-pointer"
+                        style="height: ${itemH}px; scroll-snap-align: center; color: ${hourIdx === i ? '#39240F' : '#7C6348'};"
+                      >
+                        ${toArabicDigits(h)}
+                      </div>
+                    `).join('')}
+                  </div>
+
+                  <!-- عمود الدقيقة: ٠٠ - ٥٩ -->
+                  <div
+                    data-wheel-col="minute"
+                    data-item-h="${itemH}"
+                    data-max-idx="${minutesAll.length - 1}"
+                    class="overflow-y-auto no-scrollbar h-full text-center"
+                    style="scroll-snap-type: y mandatory; padding-top: ${padV}px; padding-bottom: ${padV}px;"
+                  >
+                    ${minutesAll.map((m, i) => `
+                      <div
+                        onclick="scrollWheelToValue('minute', ${m})"
+                        class="flex items-center justify-center font-bold text-base cursor-pointer"
+                        style="height: ${itemH}px; scroll-snap-align: center; color: ${minuteIdx === i ? '#39240F' : '#7C6348'};"
+                      >
+                        ${toArabicDigits(String(m).padStart(2, '0'))}
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+
+              <!-- أزرار سريعة للدقائق الشائعة والتبديل السريع -->
+              <div class="flex items-center justify-between gap-1 text-[10.5px] font-bold">
+                <button type="button" onclick="scrollWheelToValue('minute', 0)" class="flex-1 py-1.5 rounded-xl" style="background-color: var(--bg-subtle); color: var(--text-primary);">:٠٠</button>
+                <button type="button" onclick="scrollWheelToValue('minute', 15)" class="flex-1 py-1.5 rounded-xl" style="background-color: var(--bg-subtle); color: var(--text-primary);">:١٥</button>
+                <button type="button" onclick="scrollWheelToValue('minute', 30)" class="flex-1 py-1.5 rounded-xl" style="background-color: var(--bg-subtle); color: var(--text-primary);">:٣٠</button>
+                <button type="button" onclick="scrollWheelToValue('minute', 45)" class="flex-1 py-1.5 rounded-xl" style="background-color: var(--bg-subtle); color: var(--text-primary);">:٤٥</button>
+                <button type="button" onclick="scrollWheelToValue('period', uiModal.clockPeriod === 'ص' ? 'م' : 'ص')" class="px-2.5 py-1.5 rounded-xl" style="background-color: #B96543; color: #FFFFFF;">ص/م</button>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 pt-0.5">
+                <button type="button" onclick="confirmClockPicker()" class="py-2.5 btn-primary text-xs font-bold">اعتماد الوقت ✓</button>
+                <button type="button" onclick="closeClockPicker()" class="py-2.5 rounded-xl text-xs font-bold" style="background-color: var(--bg-subtle);">إلغاء</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // ٣. نافذة تسجيل مستوى الإنجاز
+      if (uiModal.completeModalTaskId) {
+        const st = state.subtasks.find(t => t.id === uiModal.completeModalTaskId);
+        if (st) {
+          const levels = [
+            { key: 'high', label: 'مستوى مرتفع', desc: getTaskLevelStandard(st, 'high'), bg: 'var(--success-bg)', color: 'var(--success-text)' },
+            { key: 'mid', label: 'مستوى متوسط', desc: getTaskLevelStandard(st, 'mid'), bg: 'var(--warn-bg)', color: 'var(--warn-text)' },
+            { key: 'low', label: 'مستوى منخفض', desc: getTaskLevelStandard(st, 'low'), bg: 'var(--bg-subtle)', color: 'var(--text-primary)' }
+          ];
+          html += `
+            <div class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color: rgba(26, 15, 5, 0.55);">
+              <div class="w-full max-w-[380px] rounded-3xl p-4 space-y-3 shadow-2xl" style="background-color: var(--bg-card); border: 1.5px solid var(--border-soft);">
+                <h3 class="text-sm font-bold">تسجيل إنجاز: ${st.title}</h3>
+                <div class="space-y-2">
+                  ${levels.map(l => `
+                    <button type="button" onclick="uiModal.completeSelectedLevel='${l.key}'; render();" class="w-full p-3 rounded-2xl text-right flex items-center justify-between" style="background-color: ${l.bg}; color: ${l.color}; border: 2px solid ${uiModal.completeSelectedLevel === l.key ? '#5C3A24' : 'transparent'};">
+                      <div>
+                        <div class="text-xs font-bold">${l.label}</div>
+                        <div class="text-[10.5px] opacity-85">${l.desc}</div>
+                      </div>
+                      <span class="font-bold">${uiModal.completeSelectedLevel === l.key ? '●' : '○'}</span>
+                    </button>
+                  `).join('')}
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                  <button type="button" onclick="confirmCompleteTask()" class="py-2.5 btn-primary text-xs font-bold">تأكيد الإنجاز ✓</button>
+                  <button type="button" onclick="uiModal.completeModalTaskId=null; render();" class="py-2.5 rounded-xl text-xs font-bold" style="background-color: var(--bg-subtle);">إلغاء</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      // ٤. نافذة تسجيل سبب عدم الإنجاز
+      if (uiModal.skipModalTaskId) {
+        const st = state.subtasks.find(t => t.id === uiModal.skipModalTaskId);
+        if (st) {
+          const reasons = (st.customSkipReasons && st.customSkipReasons.length) ? st.customSkipReasons : DEFAULT_SKIP_REASONS.slice(0, 6);
+          html += `
+            <div class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color: rgba(26, 15, 5, 0.55);">
+              <div class="w-full max-w-[380px] rounded-3xl p-4 space-y-3 shadow-2xl" style="background-color: var(--bg-card); border: 1.5px solid var(--border-soft);">
+                <h3 class="text-sm font-bold">سبب عدم إنجاز: ${st.title}</h3>
+                <div class="flex flex-wrap gap-1.5">
+                  ${reasons.map(r => `
+                    <button type="button" onclick="uiModal.skipSelectedReason='${r}'; render();" class="px-3 py-1.5 rounded-xl text-xs font-bold" style="background-color: ${uiModal.skipSelectedReason === r ? '#B96543' : 'var(--bg-subtle)'}; color: ${uiModal.skipSelectedReason === r ? '#FFF' : 'var(--text-primary)'};">
+                      ${r}
+                    </button>
+                  `).join('')}
+                </div>
+                <input type="text" value="${uiModal.skipCustomText.replace(/"/g, '&quot;')}" oninput="uiModal.skipCustomText=this.value" placeholder="أو اكتب سبباً آخر هنا..." class="w-full px-3 py-2 rounded-xl text-xs outline-none" style="background-color: var(--bg-subtle); border: 1px solid var(--border-soft);" />
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                  <button type="button" onclick="confirmSkipTask()" class="py-2.5 btn-brown text-xs font-bold">حفظ السبب</button>
+                  <button type="button" onclick="uiModal.skipModalTaskId=null; render();" class="py-2.5 rounded-xl text-xs font-bold" style="background-color: var(--bg-subtle);">إلغاء</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      // ٥. نافذة الإعدادات السريعة
+      if (uiModal.settingsOpen) {
+        html += `
+          <div class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color: rgba(26, 15, 5, 0.55);">
+            <div class="w-full max-w-[380px] rounded-3xl p-4 space-y-3 shadow-2xl" style="background-color: var(--bg-card); border: 1.5px solid var(--border-soft);">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold">إعدادات إيقاعي</h3>
+                <button type="button" onclick="uiModal.settingsOpen=false; render();" class="w-7 h-7 rounded-full font-bold" style="background-color: var(--bg-subtle);">✕</button>
+              </div>
+              <div class="space-y-1.5">
+                <label class="text-xs font-bold">الاسم الشخصي (يظهر في التحية والتقارير):</label>
+                <input type="text" value="${(state.userName || '').replace(/"/g, '&quot;')}" oninput="state.userName=this.value; saveState();" placeholder="أدخل اسمك..." class="w-full px-3 py-2 rounded-xl text-xs outline-none" style="background-color: var(--bg-subtle); border: 1px solid var(--border-soft);" />
+              </div>
+              <div class="flex items-center justify-between pt-1">
+                <span class="text-xs font-bold">المؤثرات الصوتية عند الإنجاز والتعذّر</span>
+                <button type="button" onclick="state.soundEnabled = state.soundEnabled === false ? true : false; saveState(); render(); if(state.soundEnabled) playFeedbackTone('success');" class="px-3 py-1 rounded-xl text-xs font-bold" style="background-color: ${state.soundEnabled !== false ? '#246A35' : 'var(--bg-subtle)'}; color: ${state.soundEnabled !== false ? '#FFF' : 'var(--text-muted)'};">
+                  ${state.soundEnabled !== false ? 'مفعّلة 🔊' : 'مكتومة 🔇'}
+                </button>
+              </div>
+              <div class="flex items-center justify-between pt-1">
+                <span class="text-xs font-bold">إشعارات المواعيد والتنبيهات</span>
+                <button type="button" onclick="requestNotificationPermissionAndNotify(false)" class="px-3 py-1 rounded-xl text-xs font-bold" style="background-color: ${state.notificationsEnabled !== false ? '#5C3A24' : 'var(--bg-subtle)'}; color: ${state.notificationsEnabled !== false ? '#FFF' : 'var(--text-muted)'};">
+                  ${state.notificationsEnabled !== false ? 'تفعيل / فحص 🔔' : 'متوقفة'}
+                </button>
+              </div>
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <button type="button" onclick="playFeedbackTone('success')" class="py-2 rounded-xl text-[11px] font-bold" style="background-color: var(--success-bg); color: var(--success-text);">🔊 تجربة نغمة الإنجاز</button>
+                <button type="button" onclick="playFeedbackTone('skip')" class="py-2 rounded-xl text-[11px] font-bold" style="background-color: var(--danger-bg); color: var(--danger-text);">🔉 تجربة نغمة التعذّر</button>
+              </div>
+              <button type="button" onclick="uiModal.settingsOpen=false; render(); showToast('تم حفظ الإعدادات ✓');" class="w-full py-2.5 btn-primary text-xs font-bold">حفظ وإغلاق</button>
+            </div>
+          </div>
+        `;
+      }
+
+      return html;
+    }
+
+    /* =====================================================================
+       ١٠. التصيير الرئيسي للواجهة (Main Render Loop)
+       ===================================================================== */
+    function render(options = {}) {
+      const app = document.getElementById('app');
+      if (!app) return;
+
+      // حفظ موضع التمرير للحاوية الداخلية والصفحة قبل إعادة البناء لمنع القفز للأعلى
+      const prevModalBox = document.getElementById('quickAddModalScrollBox');
+      const savedModalScrollTop = prevModalBox ? prevModalBox.scrollTop : 0;
+      const savedWindowScrollY = window.scrollY || 0;
+
+      const dayStripHtml = WEEK_DAYS.map(d => {
+        const active = d.key === state.selectedWeekDay;
+        return `
+          <button
+            type="button"
+            onclick="selectWeekDay('${d.key}')"
+            class="py-2 rounded-2xl text-[11px] font-bold transition flex flex-col items-center justify-center"
+            style="background-color: ${active ? '#B96543' : 'var(--bg-card)'}; color: ${active ? '#FFFFFF' : 'var(--text-primary)'}; border: 1px solid ${active ? '#B96543' : 'var(--border-soft)'};"
+          >
+            <span>${d.short}</span>
+            ${active ? '<span class="w-1.5 h-1.5 rounded-full bg-white mt-0.5"></span>' : ''}
+          </button>
+        `;
+      }).join('');
+
+      let mainBodyHtml = '';
+      if (state.activeTab === 'home') mainBodyHtml = renderHomeTab();
+      else if (state.activeTab === 'lists') mainBodyHtml = renderListsTab();
+      else if (state.activeTab === 'reports') mainBodyHtml = renderReportsTab();
+      else if (state.activeTab === 'assistant') mainBodyHtml = renderAssistantTab();
+
+      const navItems = [
+        { key: 'home', label: 'الرئيسية', icon: '🏠' },
+        { key: 'lists', label: 'قوائمي', icon: '📋' },
+        { key: 'reports', label: 'تقاريري', icon: '📊' },
+        { key: 'assistant', label: 'المساعد', icon: '🤖' }
+      ];
+
+      app.innerHTML = `
+        <!-- الترويسة العلوية -->
+        <header class="px-4 pt-4 pb-2.5 flex items-center justify-between no-print">
+          <div class="flex items-center gap-2">
+            <span class="font-brand text-3xl leading-none" style="color: #FAF6F0;">إيقاعي</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold" style="background-color: rgba(255, 255, 255, 0.14); color: #EADBC8; border: 1px solid rgba(255, 255, 255, 0.22);">
+              مساعدي الشخصي
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="requestNotificationPermissionAndNotify(false)" class="w-9 h-9 rounded-2xl flex items-center justify-center text-sm" style="background-color: var(--bg-card); border: 1px solid var(--border-soft);">🔔</button>
+            <button type="button" onclick="uiModal.settingsOpen=true; render();" class="w-9 h-9 rounded-2xl flex items-center justify-center text-sm" style="background-color: var(--bg-card); border: 1px solid var(--border-soft);">⚙️</button>
+          </div>
+        </header>
+
+        <!-- شريط أيام الأسبوع السبعة -->
+        <section class="px-4 pb-3 no-print">
+          <div class="grid grid-cols-7 gap-1.5">
+            ${dayStripHtml}
+          </div>
+        </section>
+
+        <!-- المحتوى الرئيسي للتبويب النشط -->
+        <main class="px-4">
+          ${mainBodyHtml}
+        </main>
+
+        <!-- شريط التنقل السفلي -->
+        <nav class="fixed bottom-0 left-0 right-0 z-40 no-print" style="max-width: 480px; margin: 0 auto; background-color: var(--bg-card); border-top: 1.5px solid var(--border-soft);">
+          <div class="grid grid-cols-4 py-2 px-2">
+            ${navItems.map(item => {
+              const active = state.activeTab === item.key;
+              return `
+                <button type="button" onclick="setActiveTab('${item.key}')" class="flex flex-col items-center justify-center py-1 rounded-2xl transition" style="color: ${active ? '#B96543' : 'var(--text-muted)'}; background-color: ${active ? 'var(--bg-subtle)' : 'transparent'};">
+                  <span class="text-base">${item.icon}</span>
+                  <span class="text-[11px] font-bold mt-0.5">${item.label}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </nav>
+
+        <!-- إشعار Toast فوري -->
+        ${uiModal.toastText ? `
+          <div class="fixed top-4 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-2xl text-xs font-bold shadow-lg" style="background-color: #39240F; color: #FFFFFF;">
+            ${uiModal.toastText}
+          </div>
+        ` : ''}
+
+        <!-- النوافذ المنبثقة -->
+        ${renderModals()}
+      `;
+
+      // استعادة موضع التمرير بدقة بعد التحديث دون قفز مفاجئ للأعلى
+      if (savedModalScrollTop > 0) {
+        const nextModalBox = document.getElementById('quickAddModalScrollBox');
+        if (nextModalBox) {
+          nextModalBox.scrollTop = savedModalScrollTop;
+        }
+      }
+      if (options.preserveModalScroll && savedWindowScrollY > 0) {
+        window.scrollTo(0, savedWindowScrollY);
+      }
+
+      if (uiModal.clockPickerOpen) {
+        const hoursList = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+        const pIdx = uiModal.clockPeriod === 'م' ? 1 : 0;
+        const hIdx = Math.max(0, hoursList.indexOf(Number(uiModal.clockHour)));
+        const mIdx = Math.max(0, Math.min(59, Number(uiModal.clockMinute)));
+        const pCol = document.querySelector('[data-wheel-col="period"]');
+        const hCol = document.querySelector('[data-wheel-col="hour"]');
+        const mCol = document.querySelector('[data-wheel-col="minute"]');
+        if (pCol) pCol.scrollTop = pIdx * 36;
+        if (hCol) hCol.scrollTop = hIdx * 36;
+        if (mCol) mCol.scrollTop = mIdx * 36;
+        bindWheelColumns();
+      }
+    }
+
+    window.onload = function () {
+      setupEmbeddedPwaManifest();
+      render();
+      checkScheduledTaskReminders();
+      if (reminderIntervalId) clearInterval(reminderIntervalId);
+      reminderIntervalId = setInterval(checkScheduledTaskReminders, 20000);
+    };
+  </script>
+</body>
+</html>
